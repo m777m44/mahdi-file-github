@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.text.format.Formatter
 import android.view.LayoutInflater
+import android.view.View
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -135,6 +136,18 @@ class ShareCenterActivity : AppCompatActivity() {
             resultsBox.isVisible = false
             Toast.makeText(this, getString(R.string.sc_history_cleared), Toast.LENGTH_SHORT).show()
         }
+        // 🎮 لمسة 3D موحّدة على كل أزرار المركز
+        try {
+            listOf<View>(
+                findViewById(R.id.btnSwitchGithub), findViewById(R.id.btnCloseCenter),
+                findViewById(R.id.btnPickAny), findViewById(R.id.btnPickImages),
+                findViewById(R.id.btnCamera), startBtn,
+                findViewById(R.id.btnClearHistory),
+                findViewById(R.id.btnFilterAll), findViewById(R.id.btnFilterPermanent),
+                findViewById(R.id.btnFilterTemp), findViewById(R.id.btnFilterFast),
+            ).forEach { press3D(it) }
+        } catch (_: Throwable) { }
+
         try {
             buildPlatformList()
             refreshHostLabel()
@@ -298,16 +311,29 @@ class ShareCenterActivity : AppCompatActivity() {
                     val primary = if (autoPick) {
                         ShareHosts.pickAuto(item.file, item.mime)
                     } else chosenHost
+                    var lastB = 0L
+                    var lastT = 0L
+                    var speedTxt = ""
                     val result = ShareHosts.uploadWithFallback(
                         primary, item.file, item.name, item.mime,
                         { bytes, t ->
                             if (t > 0) runOnUiThread {
                                 val pct = ((bytes * 100) / t).toInt().coerceIn(0, 100)
                                 progress.setProgressCompat(pct, true)
+                                // ⚡ حساب سرعة الرفع الحية (متحرك كل ~400ms)
+                                val now = android.os.SystemClock.elapsedRealtime()
+                                val dt = now - lastT
+                                if (dt >= 400 && lastT > 0) {
+                                    val bps = ((bytes - lastB) * 1000) / dt
+                                    if (bps >= 0) speedTxt =
+                                        Formatter.formatShortFileSize(this, bps)
+                                    lastB = bytes; lastT = now
+                                } else if (lastT == 0L) { lastT = now; lastB = bytes }
                                 status.text = getString(
                                     R.string.share_percent, pct,
                                     Formatter.formatShortFileSize(this, bytes),
-                                    Formatter.formatShortFileSize(this, t))
+                                    Formatter.formatShortFileSize(this, t)) +
+                                    (if (speedTxt.isNotEmpty()) "  " + getString(R.string.sc_speed, speedTxt) else "")
                             }
                         },
                         { trying, idx ->
@@ -353,6 +379,11 @@ class ShareCenterActivity : AppCompatActivity() {
             send.putExtra(Intent.EXTRA_TEXT, "$name\n${result.url}")
             startActivity(Intent.createChooser(send, getString(R.string.share_btn_send)))
         }
+        // ✨ دخول ناعم لبطاقة النتيجة من الأعلى
+        card.alpha = 0f
+        card.translationY = -22f
+        card.animate().alpha(1f).translationY(0f).setDuration(220L)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
         resultsBox.addView(card, 0)
     }
 
@@ -363,6 +394,20 @@ class ShareCenterActivity : AppCompatActivity() {
         // أحدث 5 روابط من السجل تُعرض أعلى النتائج
         for (it in items.take(5)) addResultCard(it.name,
             ShareHosts.SharedResult(it.url, it.host, it.life))
+    }
+
+    /** 🎮 تأثير الضغط ثلاثي الأبعاد لكل أزرار المركز */
+    private fun press3D(v: View) {
+        v.setOnTouchListener { btn, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> btn.animate().scaleX(0.93f).scaleY(0.93f)
+                    .setDuration(70L).start()
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
+                    btn.animate().scaleX(1f).scaleY(1f).setDuration(180L)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(2.6f)).start()
+            }
+            false
+        }
     }
 
     private fun hapticCompat(ctx: Context, long: Boolean = false) {

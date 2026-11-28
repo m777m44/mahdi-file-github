@@ -13,6 +13,7 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.text.format.Formatter
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -387,6 +388,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
+        // 🎮 لمسة 3D على كل الأزرار الرئيسية
+        listOf<View>(btnLoginGitHub, btnPatLogin, btnSettings, btnLogout, fabCreateRepo,
+            findViewById(R.id.btnShareQuick), findViewById(R.id.btnSortRepos)).forEach { press3D(it) }
         btnLoginGitHub.setOnClickListener { startDeviceFlow() }
         btnOpenBrowser.setOnClickListener {
             val url = btnOpenBrowser.tag as? String
@@ -436,6 +440,20 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    /** 🎮 تأثير الضغط ثلاثي الأبعاد: انكماش عند اللمس ثم ارتداد نابض عند الإفلات */
+    private fun press3D(v: View) {
+        v.setOnTouchListener { btn, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> btn.animate().scaleX(0.92f).scaleY(0.92f)
+                    .setDuration(70L).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> btn.animate()
+                    .scaleX(1f).scaleY(1f).setDuration(180L)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(2.6f)).start()
+            }
+            false // لا نستهلك الحدث — النقر يعمل كالمعتاد
+        }
+    }
+
     private fun haptic(long: Boolean = false) {
         try {
             val v = getSystemService(Vibrator::class.java) ?: return
@@ -479,6 +497,21 @@ class MainActivity : AppCompatActivity() {
         main.translationY = 28f
         main.animate().alpha(1f).translationY(0f).setDuration(300)
             .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+        // ✨ دخول متدرج (Staggered) لعناصر الواجهة — إحساس 3D انسيابي
+        try {
+            val pieces = listOfNotNull(
+                findViewById<View>(R.id.heroCard),
+                findViewById<View>(R.id.repoSearch),
+                findViewById<View>(R.id.swipeRepos),
+            )
+            pieces.forEachIndexed { i, v ->
+                v.alpha = 0f
+                v.translationY = 44f
+                v.animate().alpha(1f).translationY(0f).setStartDelay(90L + i * 70L)
+                    .setDuration(300L)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
+            }
+        } catch (_: Throwable) { }
         headerLogin.text = Store.login(this).ifEmpty { getString(R.string.app_name) }
         findViewById<android.widget.ImageView>(R.id.loginLogo).animate().cancel()
         findViewById<android.widget.ImageView>(R.id.loginLogo).scaleX = 1f
@@ -500,6 +533,17 @@ class MainActivity : AppCompatActivity() {
             interpolator = android.view.animation.AccelerateDecelerateInterpolator()
         }
         logo.startAnimation(anim)
+        // 🎬 دوران 3D ناعم حول المحور العمودي — يعطي إحساس عمق حي
+        try {
+            android.animation.ValueAnimator.ofFloat(0f, 14f).apply {
+                duration = 2300
+                repeatMode = android.animation.ValueAnimator.REVERSE
+                repeatCount = android.animation.ValueAnimator.INFINITE
+                interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+                addUpdateListener { logo.rotationY = it.animatedValue as Float }
+                start()
+            }
+        } catch (_: Throwable) { }
     }
 
     private fun animateCount(tv: TextView, target: Int, suffix: String = "") {
@@ -2030,6 +2074,15 @@ class RepoAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val repo = shown[position]
+        // ✨ دخول متدرج أنيق لكل بطاقة مستودع
+        holder.root.alpha = 0f
+        holder.root.translationY = 36f
+        holder.root.animate().alpha(1f).translationY(0f)
+            .setStartDelay((position % 10) * 32L).setDuration(250L)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(1.7f)).start()
+        // 🎮 ضغط 3D على البطاقة وزر الرفع
+        press3D(holder.root)
+        press3D(holder.upload)
         holder.name.text = repo.optString("full_name")
         holder.badge.text = if (repo.optBoolean("private"))
             holder.root.context.getString(R.string.badge_private)
@@ -2055,6 +2108,19 @@ class RepoAdapter(
     }
 
     companion object {
+        fun press3D(v: View) {
+            v.setOnTouchListener { btn, ev ->
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> btn.animate().scaleX(0.96f).scaleY(0.96f)
+                        .setDuration(70L).start()
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> btn.animate()
+                        .scaleX(1f).scaleY(1f).setDuration(160L)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start()
+                }
+                false
+            }
+        }
+
         fun hapticCompat(v: View) {
             try {
                 (v.context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
