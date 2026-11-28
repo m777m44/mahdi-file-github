@@ -15,7 +15,7 @@
         android:paddingTop="14dp"
         android:paddingBottom="30dp">
 
-        <!-- شريط علوي: زر تبديل 🔼 GitHub + زر إغلاق -->
+        <!-- ═══════════ شريط علوي: تبديل GitHub + إغلاق ═══════════ -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -25,32 +25,33 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSwitchGithub"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="50dp"
                 android:layout_weight="1"
                 android:text="@string/sc_switch_github"
                 android:textSize="14sp"
+                android:textStyle="bold"
                 app:backgroundTint="@color/accent"
                 app:icon="@drawable/ic_folder_in"
                 app:iconGravity="textStart"
-                app:cornerRadius="14dp" />
+                app:cornerRadius="15dp" />
 
             <ImageButton
                 android:id="@+id/btnCloseCenter"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
                 android:layout_marginStart="10dp"
                 android:background="@drawable/bg_share_circle"
                 android:contentDescription="@string/sc_close"
-                android:padding="10dp"
+                android:padding="13dp"
                 android:src="@android:drawable/ic_menu_close_clear_cancel"
                 app:tint="@color/chip_text" />
         </LinearLayout>
 
-        <!-- ترويسة متدرجة بأسلوب raf3ly -->
+        <!-- ═══════════ ترويسة متدرجة ═══════════ -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="16dp"
             android:background="@drawable/bg_share_grad"
             android:orientation="vertical"
             android:paddingStart="18dp"
@@ -75,11 +76,11 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- بطاقة الاختيار الذكي -->
+        <!-- ═══════════ بطاقة الاختيار الذكي ═══════════ -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="14dp"
             app:cardBackgroundColor="@color/card"
             app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
@@ -124,111 +125,136 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- أزرار الاختيار الثلاثة -->
+        <!-- ═══════════ عنوان القسم: اختيار الملفات ═══════════ -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:layout_marginBottom="8dp"
+            android:text="@string/sc_section_pick"
+            android:textColor="@color/muted"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <!-- أزرار الاختيار الثلاثة — متساوية تماماً وبطاقات منفصلة -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnPickAny"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
-                android:layout_marginEnd="6dp"
+                android:layout_height="54dp"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:text="@string/sc_pick_files"
                 android:textSize="13sp"
-                app:backgroundTint="@color/accent_blue"
-                app:cornerRadius="14dp" />
+                android:textStyle="bold"
+                app:backgroundTint="@color/brand_primary"
+                app:cornerRadius="15dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnPickImages"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
-                android:layout_marginEnd="6dp"
+                android:layout_height="54dp"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:text="@string/sc_pick_images"
                 android:textSize="13sp"
-                app:backgroundTint="#1B6EF3"
-                app:cornerRadius="14dp" />
+                android:textStyle="bold"
+                app:backgroundTint="@color/brand_primary_dark"
+                app:cornerRadius="15dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnCamera"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
+                android:layout_height="54dp"
                 android:layout_weight="1"
                 android:text="@string/sc_camera"
                 android:textSize="13sp"
-                app:backgroundTint="@color/accent"
-                app:cornerRadius="14dp" />
+                android:textStyle="bold"
+                app:backgroundTint="@color/brand_accent"
+                app:cornerRadius="15dp" />
         </LinearLayout>
 
-        <!-- 🎛️ فلاتر المنصات: الكل / دائم / مؤقت / سريع -->
+        <!-- ═══════════ عنوان القسم: فلترة المنصات ═══════════ -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:layout_marginBottom="8dp"
+            android:text="@string/sc_section_filter"
+            android:textColor="@color/muted"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <!-- أزرار الفلترة الأربعة — متساوية تماماً -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnFilterAll"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="0dp"
-                android:layout_height="38dp"
-                android:layout_marginEnd="5dp"
+                android:layout_height="42dp"
+                android:layout_marginEnd="7dp"
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="@string/sc_filter_all"
                 android:textSize="12sp"
-                app:cornerRadius="12dp" />
+                app:cornerRadius="13dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnFilterPermanent"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="0dp"
-                android:layout_height="38dp"
-                android:layout_marginEnd="5dp"
+                android:layout_height="42dp"
+                android:layout_marginEnd="7dp"
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="@string/sc_filter_permanent"
                 android:textSize="12sp"
-                app:cornerRadius="12dp" />
+                app:cornerRadius="13dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnFilterTemp"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="0dp"
-                android:layout_height="38dp"
-                android:layout_marginEnd="5dp"
+                android:layout_height="42dp"
+                android:layout_marginEnd="7dp"
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="@string/sc_filter_temp"
                 android:textSize="12sp"
-                app:cornerRadius="12dp" />
+                app:cornerRadius="13dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnFilterFast"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="0dp"
-                android:layout_height="38dp"
+                android:layout_height="42dp"
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="@string/sc_filter_fast"
                 android:textSize="12sp"
-                app:cornerRadius="12dp" />
+                app:cornerRadius="13dp" />
         </LinearLayout>
 
-        <!-- ملخص الملفات المختارة -->
+        <!-- ═══════════ ملخّص الملفات المختارة داخل بطاقة ═══════════ -->
         <TextView
             android:id="@+id/tvQueueSummary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_input"
+            android:padding="12dp"
             android:text="@string/sc_queue_empty"
             android:textColor="@color/muted"
             android:textSize="13sp"
@@ -239,24 +265,25 @@
             android:id="@+id/tvChosenHost"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="8dp"
             android:background="@drawable/bg_input"
             android:padding="12dp"
             android:textColor="@color/text"
             android:textSize="13sp"
             android:textAlignment="viewStart" />
 
-        <!-- زر بدء الرفع -->
+        <!-- ═══════════ زر بدء الرفع — كبير وبارز ═══════════ -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnStartUpload"
             android:layout_width="match_parent"
-            android:layout_height="54dp"
-            android:layout_marginTop="12dp"
+            android:layout_height="56dp"
+            android:layout_marginTop="14dp"
             android:enabled="false"
             android:text="@string/sc_start_upload"
-            android:textSize="15sp"
+            android:textSize="16sp"
+            android:textStyle="bold"
             app:backgroundTint="@color/accent"
-            app:cornerRadius="14dp"
+            app:cornerRadius="16dp"
             app:icon="@drawable/ic_bolt_share"
             app:iconGravity="textStart" />
 
@@ -265,7 +292,7 @@
             android:id="@+id/centerProgress"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="14dp"
             android:max="100"
             android:visibility="gone"
             app:indicatorColor="@color/accent"
@@ -290,7 +317,7 @@
             android:orientation="vertical"
             android:visibility="gone" />
 
-        <!-- عنوان المنصات + زر مسح السجل -->
+        <!-- ═══════════ عنوان المنصات + مسح السجل ═══════════ -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

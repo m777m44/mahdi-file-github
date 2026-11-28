@@ -187,29 +187,33 @@
 
             <ImageButton
                 android:id="@+id/btnShareQuick"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_marginEnd="6dp"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:layout_marginEnd="10dp"
                 android:background="@drawable/bg_share_circle"
-                android:padding="11dp"
+                android:padding="12dp"
                 android:contentDescription="@string/share_short_btn"
+                android:elevation="4dp"
                 android:src="@drawable/ic_qshare" />
 
             <ImageButton
                 android:id="@+id/btnSettings"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:layout_marginEnd="10dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/settings_title"
+                android:padding="11dp"
                 android:src="@drawable/ic_settings"
                 app:tint="@color/muted" />
 
             <ImageButton
                 android:id="@+id/btnLogout"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/close"
+                android:padding="11dp"
                 android:src="@drawable/ic_logout"
                 app:tint="@color/muted" />
         </LinearLayout>
