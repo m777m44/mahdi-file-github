@@ -78,6 +78,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var fabCreateRepo: com.google.android.material.floatingactionbutton.FloatingActionButton
     private lateinit var swipeRepos: androidx.swiperefreshlayout.widget.SwipeRefreshLayout
     private lateinit var emptyRepos: TextView
+    // 1.17.0: صندوق الحالة الفارغة/الخطأ + زر إعادة المحاولة + بطاقات تحميل
+    private lateinit var emptyBox: View
+    private lateinit var btnRetryRepos: com.google.android.material.button.MaterialButton
+    private lateinit var skeletonBox: View
+    private var lastReposLoadAt = 0L
+    private var skeletonPulse: android.animation.ValueAnimator? = null
 
     private var uploadSheet: BottomSheetDialog? = null
     private var stagingDir: File? = null
@@ -385,12 +391,20 @@ class MainActivity : AppCompatActivity() {
         fabCreateRepo = findViewById(R.id.fabCreateRepo)
         swipeRepos = findViewById(R.id.swipeRepos)
         emptyRepos = findViewById(R.id.emptyRepos)
+        emptyBox = findViewById(R.id.emptyBox)
+        btnRetryRepos = findViewById(R.id.btnRetryRepos)
+        skeletonBox = findViewById(R.id.skeletonBox)
     }
 
     private fun setupListeners() {
         // 🎮 لمسة 3D على كل الأزرار الرئيسية
         listOf<View>(btnLoginGitHub, btnPatLogin, btnSettings, btnLogout, fabCreateRepo,
-            findViewById(R.id.btnShareQuick), findViewById(R.id.btnSortRepos)).forEach { press3D(it) }
+            findViewById(R.id.btnShareQuick), findViewById(R.id.btnSortRepos),
+            btnRetryRepos).forEach { press3D(it) }
+        btnRetryRepos.setOnClickListener {
+            haptic()
+            loadRepos()
+        }
         btnLoginGitHub.setOnClickListener { startDeviceFlow() }
         btnOpenBrowser.setOnClickListener {
             val url = btnOpenBrowser.tag as? String
@@ -762,6 +776,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // 1.17.0: تحديث تلقائي للمستودعات عند العودة للتطبيق إذا مرّت أكثر من 90 ثانية
+        if (api != null && lastReposLoadAt != 0L &&
+            System.currentTimeMillis() - lastReposLoadAt > 90_000L) loadRepos()
         if (api != null) maybeCheckUpdateOnResume()
         // 🔁 استقبال تبديل من مركز الرفع المباشر → افتح ورقة الرفع إلى GitHub
         if (ShareBridge.pendingGithubUpload) {
@@ -804,22 +821,51 @@ class MainActivity : AppCompatActivity() {
     private fun loadRepos() {
         val client = api ?: return
         reposProgress.isVisible = true
+        showSkeleton(repos.isEmpty())
         scope.launch {
             try {
                 val result = client.listRepos()
                 repos = (0 until result.length()).map { result.getJSONObject(it) }.toMutableList()
+                lastReposLoadAt = System.currentTimeMillis()
                 sortRepos()
                 setupAdapter()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // 1.17.0: سبب الخطأ الحقيقي يظهر داخل الشاشة + زر إعادة المحاولة، بدل رسالة Toast فقط
+                val reason = client.friendlyError(e)
+                if (repos.isEmpty()) {
+                    emptyRepos.text = getString(R.string.load_failed, reason)
+                    emptyBox.isVisible = true
+                }
                 Toast.makeText(this@MainActivity,
-                    getString(R.string.load_failed, e.message ?: ""),
+                    getString(R.string.load_failed, reason),
                     Toast.LENGTH_LONG).show()
             } finally {
                 reposProgress.isVisible = false
+                showSkeleton(false)
                 swipeRepos.isRefreshing = false
             }
+        }
+    }
+
+    // 1.17.0: بطاقات تحميل (skeleton) بنبض ألفا لطيف أثناء جلب المستودعات
+    private fun showSkeleton(show: Boolean) {
+        skeletonPulse?.cancel()
+        skeletonPulse = null
+        if (show) {
+            skeletonBox.isVisible = true
+            skeletonBox.alpha = 1f
+            val anim = android.animation.ValueAnimator.ofFloat(1f, 0.35f)
+            anim.duration = 620L
+            anim.repeatMode = android.animation.ValueAnimator.REVERSE
+            anim.repeatCount = android.animation.ValueAnimator.INFINITE
+            anim.addUpdateListener { skeletonBox.alpha = it.animatedValue as Float }
+            anim.start()
+            skeletonPulse = anim
+        } else {
+            skeletonBox.isVisible = false
+            skeletonBox.alpha = 1f
         }
     }
 
@@ -836,7 +882,8 @@ class MainActivity : AppCompatActivity() {
         }
         adapter!!.filter(repoSearch.text?.toString().orEmpty())
         reposList.scheduleLayoutAnimation()
-        emptyRepos.isVisible = repos.isEmpty()
+        emptyBox.isVisible = repos.isEmpty()
+        if (repos.isEmpty()) emptyRepos.text = getString(R.string.repos_empty)
         refreshHero()
         if (repos.isNotEmpty()) haptic()
     }
@@ -2090,9 +2137,12 @@ class RepoAdapter(
         holder.desc.text = repo.optString("description")
             .ifEmpty { holder.root.context.getString(R.string.no_desc) }
         val updated = repo.optString("updated_at").take(10)
+        // 1.17.0: شارة نجوم المستودع ⭐ داخل سطر المعلومات
+        val stars = repo.optInt("stargazers_count", 0)
+        val starsTxt = if (stars > 0) "  ⭐$stars" else ""
         holder.meta.text = holder.root.context.getString(
             R.string.repo_meta, repo.optString("default_branch"), updated,
-        )
+        ) + starsTxt
         holder.root.setOnClickListener { onClick(repo) }
         holder.root.setOnLongClickListener { v ->
             onLongClick(repo)

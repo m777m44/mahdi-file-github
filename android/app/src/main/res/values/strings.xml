@@ -28,7 +28,7 @@
     <string name="your_repos">مستودعاتك ومشاريعك</string>
     <string name="search_hint">🔍 ابحث باسم المستودع…</string>
     <string name="btn_create_repo">➕ مستودع جديد</string>
-    <string name="load_failed">تعذر تحميل المستودعات:</string>
+    <string name="load_failed">⚠️ تعذر تحميل المستودعات — %1$s</string>
     <string name="no_repos">لا توجد مستودعات بعد</string>
 
     <!-- Create repo -->
@@ -160,6 +160,8 @@
     <string name="login_first_toast">سجّل دخول أولاً ثم احفظ الحساب</string>
     <string name="account_switched">تم التبديل إلى %1$s ✅</string>
     <string name="repos_empty">لا توجد مستودعات ظاهرة — اسحب الشاشة للتحديث أو أنشئ مستودعاً جديداً ⚡</string>
+    <string name="retry_btn">↻ إعادة المحاولة</string>
+    <string name="repos_loading">⏳ جارٍ تحميل المستودعات…</string>
 
     <string name="btn_open_log">📊 سجل العمليات والإحصائيات</string>
     <string name="stat_uploads">عمليات رفع</string>

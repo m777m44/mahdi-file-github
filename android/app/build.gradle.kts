@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.mahdi.uploader"
         minSdk = 26
         targetSdk = 34
-        versionCode = 24
-        versionName = "1.16.1"
+        versionCode = 25
+        versionName = "1.17.0"
     }
 
     signingConfigs {

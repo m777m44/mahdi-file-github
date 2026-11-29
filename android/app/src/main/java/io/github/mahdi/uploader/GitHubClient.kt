@@ -176,20 +176,45 @@ class GitHubClient(private val token: String) {
 
     // ------------------------------------------------------------ repos
 
+    // 1.17.0: تحميل المستودعات مع استعلام احتياطي + حماية من الاستجابة الفارغة + أسباب خطأ واضحة
     suspend fun listRepos(): JSONArray = withContext(Dispatchers.IO) {
-        val all = JSONArray()
-        var page = 1
-        while (true) {
-            val (_, text) = call(
-                "GET",
-                api("/user/repos?affiliation=owner,collaborator,organization_member&sort=updated&per_page=100&page=$page"),
-            )
-            val batch = JSONArray(text)
-            for (i in 0 until batch.length()) all.put(batch.getJSONObject(i))
-            if (batch.length() < 100) break
-            page++
+        val queries = listOf(
+            "/user/repos?affiliation=owner,collaborator,organization_member&sort=updated&per_page=100&page=",
+            "/user/repos?sort=updated&per_page=100&page=",
+        )
+        var lastErr: Exception? = null
+        for (q in queries) {
+            try {
+                val all = JSONArray()
+                var page = 1
+                while (true) {
+                    val (_, text) = call("GET", api(q + page))
+                    val trimmed = text.trim()
+                    if (trimmed.isEmpty()) break
+                    val batch = JSONArray(trimmed)
+                    for (i in 0 until batch.length()) all.put(batch.getJSONObject(i))
+                    if (batch.length() < 100) break
+                    page++
+                }
+                return@withContext all
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastErr = e
+            }
         }
-        all
+        throw lastErr ?: GitHubException(-1, "تعذر تحميل المستودعات — خطأ غير معروف")
+    }
+
+    // 1.17.0: تحويل أخطاء GitHub إلى أسباب عربية مفهومة بدل رسائل مطوّرين غامضة
+    fun friendlyError(e: Exception): String = when {
+        e is GitHubException && e.code == 401 ->
+            "التوكن غير صالح أو انتهت صلاحيته — سجّل الدخول من جديد 🔄"
+        e is GitHubException && e.code == 403 ->
+            "GitHub رفض الطلب — تحقّق من صلاحية التوكن (نطاق repo) أو انتظر قليلاً ⏳"
+        e is GitHubException && e.code == 404 ->
+            "خدمة المستودعات غير متاحة حالياً — حاول لاحقاً"
+        else -> e.message ?: "خطأ غير معروف"
     }
 
     fun createRepo(name: String, private: Boolean, description: String): JSONObject {
