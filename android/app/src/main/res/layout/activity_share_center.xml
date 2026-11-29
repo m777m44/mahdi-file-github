@@ -189,7 +189,7 @@
             android:textSize="13sp"
             android:textStyle="bold" />
 
-        <!-- أزرار الفلترة الأربعة — متساوية تماماً -->
+        <!-- أزرار الفلترة الأربعة — شبكة 2×2 أنيقة وواضحة -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -199,52 +199,62 @@
                 android:id="@+id/btnFilterAll"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_marginEnd="7dp"
+                android:layout_height="46dp"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="@string/sc_filter_all"
-                android:textSize="12sp"
-                app:cornerRadius="13dp" />
+                android:textSize="13sp"
+                android:textStyle="bold"
+                app:cornerRadius="14dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnFilterPermanent"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_marginEnd="7dp"
+                android:layout_height="46dp"
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="@string/sc_filter_permanent"
-                android:textSize="12sp"
-                app:cornerRadius="13dp" />
+                android:textSize="13sp"
+                android:textStyle="bold"
+                app:cornerRadius="14dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnFilterTemp"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_marginEnd="7dp"
+                android:layout_height="46dp"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="@string/sc_filter_temp"
-                android:textSize="12sp"
-                app:cornerRadius="13dp" />
+                android:textSize="13sp"
+                android:textStyle="bold"
+                app:cornerRadius="14dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnFilterFast"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="0dp"
-                android:layout_height="42dp"
+                android:layout_height="46dp"
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="@string/sc_filter_fast"
-                android:textSize="12sp"
-                app:cornerRadius="13dp" />
+                android:textSize="13sp"
+                android:textStyle="bold"
+                app:cornerRadius="14dp" />
         </LinearLayout>
 
         <!-- ═══════════ ملخّص الملفات المختارة داخل بطاقة ═══════════ -->
