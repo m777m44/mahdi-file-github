@@ -406,6 +406,18 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
+        <!-- 1.18.0: عدّاد نتائج البحث الفوري -->
+        <TextView
+            android:id="@+id/tvSearchCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="20dp"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/accent_bright"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
         <ProgressBar
             android:id="@+id/reposProgress"
             android:layout_width="28dp"

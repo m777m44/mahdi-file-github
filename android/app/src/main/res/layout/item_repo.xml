@@ -56,6 +56,42 @@
             android:textColor="@color/muted"
             android:textSize="13sp" />
 
+        <!-- 1.18.0: صف لغة المستودع (نقطة ملونة) + حجم المستودع -->
+        <LinearLayout
+            android:id="@+id/repoLangRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <View
+                android:id="@+id/repoLangDot"
+                android:layout_width="9dp"
+                android:layout_height="9dp"
+                android:background="@drawable/bg_lang_dot" />
+
+            <TextView
+                android:id="@+id/repoLang"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:textColor="@color/muted"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/repoSize"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textColor="@color/muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
         <TextView
             android:id="@+id/repoMeta"
             android:layout_width="match_parent"

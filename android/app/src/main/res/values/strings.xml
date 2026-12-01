@@ -181,6 +181,10 @@
     <string name="update_auto_installing">جارٍ فتح مثبِّت النظام… اضغط «تثبيت» في النافذة المنبثقة</string>
     <string name="sort_newest">⇅ الأحدث</string>
     <string name="sort_az">⇅ أبجدي (أ→ي)</string>
+    <string name="sort_stars">⭐ الأكثر نجومًا</string>
+    <string name="search_count">🔎 %1$d من %2$d مستودعاً</string>
+    <string name="repo_size_kb">💾 %1$d كيلوبايت</string>
+    <string name="repo_size_mb">💾 %1$s ميغابايت</string>
     <string name="preview_btn">👁 معاينة وتعديل الملفات</string>
     <string name="preview_title">معاينة الملفات المختارة</string>
     <string name="preview_hint">انقر على ملف لاستبعاده • اضغط ↺ لإعادته</string>

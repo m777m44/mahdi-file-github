@@ -100,7 +100,8 @@ class MainActivity : AppCompatActivity() {
     private var pendingDocs = mutableListOf<Pending>()
     private var zipAsIs = false
     private var pickErrors = mutableListOf<Pair<String, String>>()
-    private var repoSortNewest = true
+    private var repoSortMode = 0 // 1.18.0: 0=الأحدث 1=الأكثر نجومًا 2=أ-ي
+    private lateinit var tvSearchCount: TextView
     private val excludedDocs = mutableSetOf<String>()
     private val shareFiles = mutableListOf<Pending>()
 
@@ -394,6 +395,7 @@ class MainActivity : AppCompatActivity() {
         emptyBox = findViewById(R.id.emptyBox)
         btnRetryRepos = findViewById(R.id.btnRetryRepos)
         skeletonBox = findViewById(R.id.skeletonBox)
+        tvSearchCount = findViewById(R.id.tvSearchCount)
     }
 
     private fun setupListeners() {
@@ -427,6 +429,7 @@ class MainActivity : AppCompatActivity() {
             Store.setToken(this, "")
             api = null
             repos.clear()
+            tvSearchCount.isVisible = false
             showLogin()
         }
         repoSearch.addTextChangedListener(object : TextWatcher {
@@ -434,6 +437,7 @@ class MainActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun afterTextChanged(s: Editable?) {
                 adapter?.filter(s?.toString().orEmpty())
+                updateSearchCount()
             }
         })
         fabCreateRepo.setOnClickListener { showCreateRepoDialog() }
@@ -811,10 +815,16 @@ class MainActivity : AppCompatActivity() {
     // ------------------------------------------------------------ repos
 
     private fun sortRepos() {
-        repos = if (repoSortNewest) {
-            repos.sortedByDescending { it.optString("updated_at") }.toMutableList()
-        } else {
-            repos.sortedBy { it.optString("full_name").lowercase(Locale.US) }.toMutableList()
+        // 1.18.0: فرز ثلاثي — الأحدث / الأكثر نجومًا / أبجدي
+        repos = when (repoSortMode) {
+            1 -> repos.sortedWith(
+                compareByDescending<org.json.JSONObject> { it.optInt("stargazers_count") }
+                    .thenByDescending { it.optString("updated_at") },
+            ).toMutableList()
+            2 -> repos.sortedBy {
+                it.optString("full_name").lowercase(Locale.US)
+            }.toMutableList()
+            else -> repos.sortedByDescending { it.optString("updated_at") }.toMutableList()
         }
     }
 
@@ -881,6 +891,7 @@ class MainActivity : AppCompatActivity() {
             adapter!!.replace(repos)
         }
         adapter!!.filter(repoSearch.text?.toString().orEmpty())
+        updateSearchCount()
         reposList.scheduleLayoutAnimation()
         emptyBox.isVisible = repos.isEmpty()
         if (repos.isEmpty()) emptyRepos.text = getString(R.string.repos_empty)
@@ -1060,16 +1071,37 @@ class MainActivity : AppCompatActivity() {
     private fun wireSortButton() {
         val btn = findViewById<MaterialButton>(R.id.btnSortRepos) ?: return
         val prefs = getSharedPreferences("uploader_ui", MODE_PRIVATE)
-        repoSortNewest = prefs.getBoolean("repo_sort_newest", true)
-        btn.text = getString(if (repoSortNewest) R.string.sort_newest else R.string.sort_az)
+        // 1.18.0: ترقية الإعداد القديم (boolean) إلى 3 أوضاع
+        repoSortMode = if (prefs.contains("repo_sort_mode"))
+            prefs.getInt("repo_sort_mode", 0).coerceIn(0, 2)
+        else if (!prefs.getBoolean("repo_sort_newest", true)) 2 else 0
+        btn.setText(sortLabelRes())
         btn.setOnClickListener {
-            repoSortNewest = !repoSortNewest
-            prefs.edit().putBoolean("repo_sort_newest", repoSortNewest).apply()
-            btn.text = getString(if (repoSortNewest) R.string.sort_newest else R.string.sort_az)
+            repoSortMode = (repoSortMode + 1) % 3
+            prefs.edit().putInt("repo_sort_mode", repoSortMode).apply()
+            btn.setText(sortLabelRes())
             sortRepos()
             setupAdapter()
             haptic()
         }
+    }
+
+    private fun sortLabelRes(): Int = when (repoSortMode) {
+        1 -> R.string.sort_stars
+        2 -> R.string.sort_az
+        else -> R.string.sort_newest
+    }
+
+    // 1.18.0: عدّاد نتائج البحث الفوري «🔎 n من m»
+    private fun updateSearchCount() {
+        val q = repoSearch.text?.toString()?.trim().orEmpty()
+        if (q.isEmpty() || repos.isEmpty()) {
+            tvSearchCount.isVisible = false
+            return
+        }
+        val shown = adapter?.itemCount ?: 0
+        tvSearchCount.text = getString(R.string.search_count, shown, repos.size)
+        tvSearchCount.isVisible = true
     }
 
     // ------------------------------------------------------------ معاينة الملفات قبل الرفع
@@ -2109,6 +2141,9 @@ class RepoAdapter(
         val badge: TextView = root.findViewById(R.id.repoBadge)
         val desc: TextView = root.findViewById(R.id.repoDesc)
         val meta: TextView = root.findViewById(R.id.repoMeta)
+        val langDot: View = root.findViewById(R.id.repoLangDot)
+        val lang: TextView = root.findViewById(R.id.repoLang)
+        val size: TextView = root.findViewById(R.id.repoSize)
         val upload: MaterialButton = root.findViewById(R.id.btnUploadSmall)
     }
 
@@ -2143,6 +2178,18 @@ class RepoAdapter(
         holder.meta.text = holder.root.context.getString(
             R.string.repo_meta, repo.optString("default_branch"), updated,
         ) + starsTxt
+        // 1.18.0: لغة المستودع بنقطة ملونة + حجم المستودع
+        val language = repo.optString("language")
+        if (language.isNotEmpty()) {
+            holder.lang.text = language
+            holder.langDot.visibility = View.VISIBLE
+            holder.langDot.backgroundTintList =
+                android.content.res.ColorStateList.valueOf(langColor(language))
+        } else {
+            holder.lang.text = "—"
+            holder.langDot.visibility = View.INVISIBLE
+        }
+        holder.size.text = repoSizeText(repo.optInt("size", 0), holder.root.context)
         holder.root.setOnClickListener { onClick(repo) }
         holder.root.setOnLongClickListener { v ->
             onLongClick(repo)
@@ -2177,6 +2224,36 @@ class RepoAdapter(
                     ?.vibrate(12L)
             } catch (_: Exception) { }
         }
+
+        // 1.18.0: ألوان لغات البرمجة الشائعة (ألوان GitHub الرسمية) مع بديل تلقائي أنيق
+        private val LANG_COLORS = mapOf(
+            "kotlin" to 0xFFA97BFF.toInt(), "java" to 0xFFB07219.toInt(),
+            "python" to 0xFF3572A5.toInt(), "javascript" to 0xFFF1E05A.toInt(),
+            "typescript" to 0xFF3178C6.toInt(), "c++" to 0xFFF34B7D.toInt(),
+            "c" to 0xFF555555.toInt(), "c#" to 0xFF178600.toInt(),
+            "go" to 0xFF00ADD8.toInt(), "rust" to 0xFFDEA584.toInt(),
+            "swift" to 0xFFF05138.toInt(), "dart" to 0xFF00B4AB.toInt(),
+            "html" to 0xFFE34C26.toInt(), "css" to 0xFF563D7C.toInt(),
+            "php" to 0xFF4F5D95.toInt(), "shell" to 0xFF89E051.toInt(),
+            "ruby" to 0xFF701516.toInt(), "jupyter notebook" to 0xFFDA5B0B.toInt(),
+            "vue" to 0xFF41B883.toInt(), "scala" to 0xFFC22D40.toInt(),
+        )
+        private val FALLBACK_PALETTE = intArrayOf(
+            0xFF1B6EF3.toInt(), 0xFF17B890.toInt(), 0xFF0E4FBF.toInt(),
+            0xFF5EA0FF.toInt(), 0xFF8C9BBD.toInt(), 0xFFF1E05A.toInt(),
+        )
+
+        fun langColor(name: String): Int {
+            LANG_COLORS[name.lowercase(Locale.US)]?.let { return it }
+            return FALLBACK_PALETTE[Math.abs(name.hashCode()) % FALLBACK_PALETTE.size]
+        }
+
+        fun repoSizeText(sizeKb: Int, ctx: android.content.Context): String =
+            if (sizeKb < 1024) ctx.getString(R.string.repo_size_kb, sizeKb)
+            else ctx.getString(
+                R.string.repo_size_mb,
+                String.format(Locale.US, "%.1f", sizeKb / 1024.0),
+            )
     }
 
     fun filter(query: String) {
