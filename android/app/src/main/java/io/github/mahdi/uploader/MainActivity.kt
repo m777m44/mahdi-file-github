@@ -102,6 +102,10 @@ class MainActivity : AppCompatActivity() {
     private var pickErrors = mutableListOf<Pair<String, String>>()
     private var repoSortMode = 0 // 1.18.0: 0=الأحدث 1=الأكثر نجومًا 2=أ-ي
     private lateinit var tvSearchCount: TextView
+    // 2.0.0: شريحة آخر مستودع + زر العودة للأعلى + نبض الشريحة
+    private lateinit var btnLastRepo: MaterialButton
+    private lateinit var fabScrollTop: com.google.android.material.floatingactionbutton.FloatingActionButton
+    private var chipPulse: android.animation.ValueAnimator? = null
     private val excludedDocs = mutableSetOf<String>()
     private val shareFiles = mutableListOf<Pending>()
 
@@ -396,16 +400,31 @@ class MainActivity : AppCompatActivity() {
         btnRetryRepos = findViewById(R.id.btnRetryRepos)
         skeletonBox = findViewById(R.id.skeletonBox)
         tvSearchCount = findViewById(R.id.tvSearchCount)
+        btnLastRepo = findViewById(R.id.btnLastRepo)
+        fabScrollTop = findViewById(R.id.fabScrollTop)
     }
 
     private fun setupListeners() {
         // 🎮 لمسة 3D على كل الأزرار الرئيسية
         listOf<View>(btnLoginGitHub, btnPatLogin, btnSettings, btnLogout, fabCreateRepo,
             findViewById(R.id.btnShareQuick), findViewById(R.id.btnSortRepos),
-            btnRetryRepos).forEach { press3D(it) }
+            btnRetryRepos, fabScrollTop).forEach { press3D(it) }
         btnRetryRepos.setOnClickListener {
             haptic()
             loadRepos()
+        }
+        // 2.0.0: شريحة «متابعة الرفع في آخر مستودع» + زر العودة إلى الأعلى
+        btnLastRepo.setOnClickListener {
+            haptic()
+            val name = getSharedPreferences("uploader_ui", MODE_PRIVATE)
+                .getString("last_repo", "").orEmpty()
+            repos.firstOrNull { it.optString("full_name") == name }
+                ?.let { openUploadSheet(it) }
+        }
+        press3D(btnLastRepo)
+        fabScrollTop.setOnClickListener {
+            haptic()
+            try { reposList.smoothScrollToPosition(0) } catch (_: Exception) { }
         }
         btnLoginGitHub.setOnClickListener { startDeviceFlow() }
         btnOpenBrowser.setOnClickListener {
@@ -430,6 +449,10 @@ class MainActivity : AppCompatActivity() {
             api = null
             repos.clear()
             tvSearchCount.isVisible = false
+            btnLastRepo.isVisible = false
+            chipPulse?.cancel()
+            chipPulse = null
+            fabScrollTop.isVisible = false
             showLogin()
         }
         repoSearch.addTextChangedListener(object : TextWatcher {
@@ -452,8 +475,14 @@ class MainActivity : AppCompatActivity() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
                 val lm = rv.layoutManager as? LinearLayoutManager ?: return
                 val first = lm.findFirstCompletelyVisibleItemPosition()
-                if (dy > 8 && first > 0) fabCreateRepo.hide()
-                else if (dy < -8 || first <= 0) fabCreateRepo.show()
+                if (dy > 8 && first > 0) {
+                    fabCreateRepo.hide()
+                    // 2.0.0: زر العودة إلى الأعلى يظهر بعد التمرير بعمق
+                    if (first >= 4 && !fabScrollTop.isVisible) fabScrollTop.show()
+                } else if (dy < -8 || first <= 0) {
+                    fabCreateRepo.show()
+                    if (first < 4 && fabScrollTop.isVisible) fabScrollTop.hide()
+                }
             }
         })
     }
@@ -580,8 +609,10 @@ class MainActivity : AppCompatActivity() {
         animateCount(findViewById(R.id.chipReposVal), repos.size)
         animateCount(findViewById(R.id.chipUploadsVal), files)
         animateCount(findViewById(R.id.chipRateVal), rate, "%")
+        // 2.0.0: سطر غني في الهيرو — عمليات الرفع + إجمالي نجوم كل مستودعاتك
+        val totalStars = repos.sumOf { it.optInt("stargazers_count", 0) }
         findViewById<TextView>(R.id.heroSub).text =
-            getString(R.string.hero_uploads_count, uploads)
+            getString(R.string.hero_sub_rich, uploads, totalStars)
     }
 
     private fun ensureClientId(then: (String) -> Unit) {
@@ -881,10 +912,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupAdapter() {
         if (adapter == null) {
-            adapter = RepoAdapter(repos, { repo -> openUploadSheet(repo) }) { repo ->
+            adapter = RepoAdapter(repos, { repo -> openUploadSheet(repo) }, { repo ->
                 haptic(true)
                 showManageSheet(repo)
-            }
+            }, ActivityLog.uploadCounts(this@MainActivity))
             reposList.layoutManager = LinearLayoutManager(this)
             reposList.adapter = adapter
         } else {
@@ -892,6 +923,7 @@ class MainActivity : AppCompatActivity() {
         }
         adapter!!.filter(repoSearch.text?.toString().orEmpty())
         updateSearchCount()
+        updateLastRepoChip()
         reposList.scheduleLayoutAnimation()
         emptyBox.isVisible = repos.isEmpty()
         if (repos.isEmpty()) emptyRepos.text = getString(R.string.repos_empty)
@@ -1102,6 +1134,41 @@ class MainActivity : AppCompatActivity() {
         val shown = adapter?.itemCount ?: 0
         tvSearchCount.text = getString(R.string.search_count, shown, repos.size)
         tvSearchCount.isVisible = true
+    }
+
+    // 2.0.0: شريحة «متابعة الرفع في آخر مستودع» مع نبض ألفا لطيف
+    private fun updateLastRepoChip() {
+        try {
+            val name = getSharedPreferences("uploader_ui", MODE_PRIVATE)
+                .getString("last_repo", "").orEmpty()
+            val repo = repos.firstOrNull { it.optString("full_name") == name }
+            if (repo != null) {
+                btnLastRepo.text = getString(R.string.last_repo_chip, name)
+                if (!btnLastRepo.isVisible) {
+                    btnLastRepo.isVisible = true
+                    btnLastRepo.alpha = 0f
+                    btnLastRepo.animate().alpha(1f).setDuration(260L)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                    startChipPulse()
+                }
+            } else {
+                btnLastRepo.isVisible = false
+                chipPulse?.cancel()
+                chipPulse = null
+            }
+        } catch (_: Exception) { }
+    }
+
+    private fun startChipPulse() {
+        chipPulse?.cancel()
+        val anim = android.animation.ValueAnimator.ofFloat(1f, 0.78f)
+        anim.duration = 1100L
+        anim.repeatMode = android.animation.ValueAnimator.REVERSE
+        anim.repeatCount = android.animation.ValueAnimator.INFINITE
+        anim.interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+        anim.addUpdateListener { btnLastRepo.alpha = it.animatedValue as Float }
+        anim.start()
+        chipPulse = anim
     }
 
     // ------------------------------------------------------------ معاينة الملفات قبل الرفع
@@ -1880,6 +1947,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openUploadSheet(repo: org.json.JSONObject) {
+        // 2.0.0: تذكّر آخر مستودع للفتح السريع من الشريحة
+        try {
+            getSharedPreferences("uploader_ui", MODE_PRIVATE).edit()
+                .putString("last_repo", repo.optString("full_name")).apply()
+        } catch (_: Exception) { }
+        updateLastRepoChip()
         pendingDocs.clear()
         pickErrors.clear()
         zipAsIs = false
@@ -2132,6 +2205,8 @@ class RepoAdapter(
     private var source: List<org.json.JSONObject>,
     private val onClick: (org.json.JSONObject) -> Unit,
     private val onLongClick: (org.json.JSONObject) -> Unit,
+    // 2.0.0: إجمالي ملفاتك المرفوعة لكل مستودع — شارة 📤 على البطاقة
+    private val uploadCounts: Map<String, Int> = emptyMap(),
 ) : RecyclerView.Adapter<RepoAdapter.Holder>() {
 
     private var shown: List<org.json.JSONObject> = source
@@ -2189,7 +2264,10 @@ class RepoAdapter(
             holder.lang.text = "—"
             holder.langDot.visibility = View.INVISIBLE
         }
-        holder.size.text = repoSizeText(repo.optInt("size", 0), holder.root.context)
+        // 2.0.0: شارة عدد ملفاتك المرفوعة لهذا المستودع
+        val ups = uploadCounts[repo.optString("full_name")] ?: 0
+        val upsTxt = if (ups > 0) "  •  " + holder.root.context.getString(R.string.repo_uploads_badge, ups) else ""
+        holder.size.text = repoSizeText(repo.optInt("size", 0), holder.root.context) + upsTxt
         holder.root.setOnClickListener { onClick(repo) }
         holder.root.setOnLongClickListener { v ->
             onLongClick(repo)

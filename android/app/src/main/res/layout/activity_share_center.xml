@@ -12,8 +12,17 @@
         android:orientation="vertical"
         android:paddingStart="18dp"
         android:paddingEnd="18dp"
-        android:paddingTop="14dp"
+        android:paddingTop="10dp"
         android:paddingBottom="30dp">
+
+        <!-- 2.0.0: شريط تدرج متحرك أعلى مركز الرفع -->
+        <io.github.mahdi.uploader.AnimatedGradientView
+            android:layout_width="match_parent"
+            android:layout_height="3dp" />
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="4dp" />
 
         <!-- ═══════════ شريط علوي: تبديل GitHub + إغلاق ═══════════ -->
         <LinearLayout

@@ -66,6 +66,13 @@ object ActivityLog {
         return Triple(uploads, files, rate)
     }
 
+    // 2.0.0: إجمالي الملفات المرفوعة لكل مستودع (خريطة محسوبة مرة واحدة للأداء)
+    fun uploadCounts(context: Context): Map<String, Int> {
+        val m = HashMap<String, Int>()
+        for (e in history(context)) m[e.repo] = (m[e.repo] ?: 0) + e.uploaded
+        return m
+    }
+
     private fun raw(context: Context): String =
         prefs(context).getString(KEY, "[]") ?: "[]"
 
