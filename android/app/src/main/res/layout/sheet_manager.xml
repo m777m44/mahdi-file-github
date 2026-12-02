@@ -39,6 +39,35 @@
         app:iconGravity="textStart" />
 
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnStarRepo"
+        style="@style/Widget.Material3.Button.TonalButton"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:layout_marginBottom="10dp"
+        android:text="@string/manager_star"
+        android:textSize="15sp"
+        app:icon="@drawable/ic_star"
+        app:iconGravity="textStart" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnForkRepo"
+        style="@style/Widget.Material3.Button.TonalButton"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:layout_marginBottom="10dp"
+        android:text="@string/manager_fork"
+        android:textSize="15sp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnCreateBranch"
+        style="@style/Widget.Material3.Button.TonalButton"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:layout_marginBottom="14dp"
+        android:text="@string/manager_branch"
+        android:textSize="15sp" />
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnDeleteRepo"
         style="@style/Widget.Material3.Button.OutlinedButton"
         android:layout_width="match_parent"

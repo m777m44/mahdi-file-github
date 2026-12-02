@@ -106,6 +106,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnLastRepo: MaterialButton
     private lateinit var fabScrollTop: com.google.android.material.floatingactionbutton.FloatingActionButton
     private var chipPulse: android.animation.ValueAnimator? = null
+    // 3.0.0: تأكيد فحص الأسرار لكل جلسة رفع
+    private var secretsOk = false
     private val excludedDocs = mutableSetOf<String>()
     private val shareFiles = mutableListOf<Pending>()
 
@@ -463,6 +465,12 @@ class MainActivity : AppCompatActivity() {
                 updateSearchCount()
             }
         })
+        // 3.0.0: ضغطة طويلة على البحث تفتح لوحة الأوامر
+        repoSearch.setOnLongClickListener {
+            haptic(true)
+            showCommandPalette()
+            true
+        }
         fabCreateRepo.setOnClickListener { showCreateRepoDialog() }
 
         swipeRepos.setColorSchemeColors(getColor(R.color.accent_bright))
@@ -564,6 +572,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<android.widget.ImageView>(R.id.loginLogo).scaleX = 1f
         findViewById<android.widget.ImageView>(R.id.loginLogo).scaleY = 1f
         refreshHero()
+        applyAccent() // 3.0.0: تطبيق لون التمييز المحفوظ
         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
@@ -1171,6 +1180,289 @@ class MainActivity : AppCompatActivity() {
         chipPulse = anim
     }
 
+    // ------------------------------------------------------------ 3.0.0: لوحة الأوامر (Command Palette)
+
+    private fun showCommandPalette() {
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(52, 36, 52, 20)
+        }
+        val input = EditText(this).apply {
+            hint = getString(R.string.palette_hint)
+            setSingleLine(true)
+        }
+        val list = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(0, 24, 0, 0)
+        }
+        box.addView(input)
+        box.addView(list)
+
+        val actions: List<Pair<String, () -> Unit>> = listOf(
+            "🏆 الإنجازات والمستوى" to { showAchievements() },
+            "🎨 لون التمييز" to { showAccentPicker() },
+            "🔄 تحديث المستودعات" to { loadRepos() },
+            "➕ إنشاء مستودع جديد" to { showCreateRepoDialog() },
+            "📤 مركز الرفع المباشر" to { openShareCenterSafely() },
+            "⚙️ الإعدادات" to { showSettingsDialog() },
+            "🚪 تسجيل الخروج" to { findViewById<ImageButton>(R.id.btnLogout).performClick() },
+        )
+
+        fun render(q: String) {
+            list.removeAllViews()
+            val ql = q.trim().lowercase(java.util.Locale.ROOT)
+            val rows = mutableListOf<Pair<String, () -> Unit>>()
+            actions.filter { ql.isEmpty() || it.first.lowercase(java.util.Locale.ROOT).contains(ql) }
+                .forEach { rows.add(it) }
+            repos.filter {
+                ql.isNotEmpty() && it.optString("full_name").lowercase(java.util.Locale.ROOT).contains(ql)
+            }.take(6).forEach { repo ->
+                rows.add("📤 رفع إلى: ${repo.optString("full_name")}" to { openUploadSheet(repo) })
+            }
+            if (rows.isEmpty()) {
+                list.addView(TextView(this).apply {
+                    text = "لا نتائج مطابقة"
+                    setTextColor(getColor(R.color.muted))
+                    textSize = 14f
+                    setPadding(0, 20, 0, 20)
+                })
+            }
+            rows.take(9).forEach { (title, action) ->
+                list.addView(TextView(this).apply {
+                    text = title
+                    setTextColor(getColor(R.color.text))
+                    textSize = 15f
+                    setPadding(12, 30, 12, 30)
+                    background = getDrawable(R.drawable.bg_input)
+                    (layoutParams as? android.widget.LinearLayout.LayoutParams)
+                        ?.setMargins(0, 0, 0, 8)
+                    setOnClickListener {
+                        haptic()
+                        action()
+                    }
+                })
+            }
+        }
+        render("")
+        input.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { render(s?.toString().orEmpty()) }
+        })
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.palette_title))
+            .setView(box)
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    // ------------------------------------------------------------ 3.0.0: شاشة الإنجازات (XP + سلسلة + خريطة حرارية)
+
+    private fun showAchievements() {
+        val st = Gamification.state(this)
+        val scroll = android.widget.ScrollView(this)
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(52, 36, 52, 30)
+        }
+
+        // المستوى + شريط XP
+        box.addView(TextView(this).apply {
+            text = getString(R.string.ach_level, st.level, st.rank)
+            setTextColor(getColor(R.color.text))
+            textSize = 17f
+            setTypeface(android.graphics.Typeface.DEFAULT_BOLD, android.graphics.Typeface.BOLD)
+        })
+        box.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT, 22)
+            max = st.xpForLevel
+            progress = st.xpIntoLevel
+            progressTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.accent_bright))
+            contentDescription = getString(R.string.xp_bar_cd)
+        })
+        box.addView(TextView(this).apply {
+            text = "💎 ${st.xpIntoLevel} / ${st.xpForLevel} XP"
+            setTextColor(getColor(R.color.muted))
+            textSize = 12f
+            setPadding(0, 6, 0, 0)
+        })
+        box.addView(TextView(this).apply {
+            text = getString(R.string.ach_streak, st.streak)
+            setTextColor(getColor(R.color.accent_bright))
+            textSize = 14f
+            setTypeface(android.graphics.Typeface.DEFAULT_BOLD, android.graphics.Typeface.BOLD)
+            setPadding(0, 14, 0, 0)
+        })
+
+        // الخريطة الحرارية: 14 أسبوعاً × 7 أيام
+        box.addView(TextView(this).apply {
+            text = getString(R.string.ach_heatmap)
+            setTextColor(getColor(R.color.muted))
+            textSize = 13f
+            setPadding(0, 20, 0, 8)
+        })
+        val heat = Gamification.dailyHeatmap(this)
+        val today = System.currentTimeMillis() / 86_400_000L
+        val startDay = today - 14 * 7L + 1
+        val grid = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+        for (w in 0 until 14) {
+            val col = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT)
+            }
+            for (d in 0 until 7) {
+                val day = startDay + w * 7L + d
+                val v = heat[day] ?: 0
+                val color = when {
+                    day > today -> 0x00000000
+                    v == 0 -> 0xFF24335C.toInt()
+                    v < 5 -> 0x5517B890.toInt()
+                    v < 20 -> 0x9917B890.toInt()
+                    else -> 0xFF17B890.toInt()
+                }
+                col.addView(View(this@MainActivity).apply {
+                    layoutParams = android.widget.LinearLayout.LayoutParams(18, 18).apply {
+                        setMargins(2, 2, 2, 2)
+                    }
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                        cornerRadius = 8f
+                        setColor(color)
+                    }
+                })
+            }
+            grid.addView(col)
+        }
+        box.addView(grid)
+
+        // الإنجازات
+        box.addView(TextView(this).apply {
+            text = getString(R.string.ach_title)
+            setTextColor(getColor(R.color.text))
+            textSize = 15f
+            setTypeface(android.graphics.Typeface.DEFAULT_BOLD, android.graphics.Typeface.BOLD)
+            setPadding(0, 20, 0, 8)
+        })
+        val achieved = Gamification.achievements(this, repos.size)
+        var row: android.widget.LinearLayout? = null
+        achieved.forEachIndexed { i, (title, ok) ->
+            if (i % 2 == 0) {
+                row = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+                box.addView(row)
+            }
+            row!!.addView(TextView(this).apply {
+                text = if (ok) title else "$title 🔒"
+                setTextColor(getColor(if (ok) R.color.accent_bright else R.color.muted))
+                textSize = 13f
+                alpha = if (ok) 1f else 0.55f
+                background = getDrawable(R.drawable.bg_input)
+                layoutParams = android.widget.LinearLayout.LayoutParams(0,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    setMargins(0, 4, 8, 4)
+                }
+                setPadding(16, 16, 16, 16)
+            })
+        }
+        scroll.addView(box)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.ach_title))
+            .setView(scroll)
+            .setPositiveButton(R.string.close, null)
+            .show()
+    }
+
+    // ------------------------------------------------------------ 3.0.0: مبدّل لون التمييز
+
+    private val ACCENT_COLORS = intArrayOf(
+        0xFF17B890.toInt(), 0xFF1B6EF3.toInt(), 0xFF8B5CF6.toInt(),
+        0xFFFF6B9D.toInt(), 0xFFFFD166.toInt(), 0xFF00E5FF.toInt(),
+    )
+
+    private fun accentIndex(): Int =
+        getSharedPreferences("uploader_ui", MODE_PRIVATE).getInt("accent_idx", 0)
+
+    private fun applyAccent() {
+        try {
+            val c = ACCENT_COLORS[accentIndex().coerceIn(0, ACCENT_COLORS.size - 1)]
+            val tint = android.content.res.ColorStateList.valueOf(c)
+            fabCreateRepo.backgroundTintList = tint
+            fabScrollTop.backgroundTintList = tint
+            swipeRepos.setColorSchemeColors(c)
+            reposProgress.indeterminateTintList = tint
+            btnLastRepo.setStrokeColor(tint)
+            findViewById<MaterialButton>(R.id.btnSortRepos)?.backgroundTintList = tint
+            findViewById<io.github.mahdi.uploader.AnimatedGradientView>(R.id.gradientStrip)
+                ?.setAccent(c)
+        } catch (_: Exception) { }
+    }
+
+    private fun showAccentPicker() {
+        val row = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(30, 30, 30, 10)
+        }
+        ACCENT_COLORS.forEachIndexed { i, c ->
+            row.addView(View(this).apply {
+                layoutParams = android.widget.LinearLayout.LayoutParams(96, 96).apply {
+                    setMargins(14, 0, 14, 0)
+                }
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(c)
+                    setStroke(if (i == accentIndex()) 6 else 2, 0xFFEAF1FC.toInt())
+                }
+                setOnClickListener {
+                    haptic()
+                    getSharedPreferences("uploader_ui", MODE_PRIVATE)
+                        .edit().putInt("accent_idx", i).apply()
+                    applyAccent()
+                    Toast.makeText(this@MainActivity,
+                        getString(R.string.accent_title) + " ✓", Toast.LENGTH_SHORT).show()
+                }
+            })
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.accent_title))
+            .setView(row)
+            .setPositiveButton(R.string.close, null)
+            .show()
+    }
+
+    // ------------------------------------------------------------ 3.0.0: فاحص الأسرار قبل الرفع
+
+    private val SECRET_PATTERNS by lazy {
+        listOf(
+            Regex("-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+            Regex("ghp_[A-Za-z0-9]{30,}"),
+            Regex("github_pat_[A-Za-z0-9_]{20,}"),
+            Regex("AKIA[0-9A-Z]{16}"),
+            Regex("sk-[A-Za-z0-9]{20,}"),
+            Regex("xox[baprs]-[A-Za-z0-9-]{10,}"),
+            Regex("AIza[0-9A-Za-z_\\-]{30,}"),
+        )
+    }
+
+    // يمسح حتى 30 ملفاً نصياً (حتى 1MB) بحثاً عن أسرار مكشوفة
+    private fun scanSecrets(docs: List<Pending>): List<String> {
+        val found = mutableListOf<String>()
+        for (doc in docs.take(30)) {
+            try {
+                val f = doc.stagedFile
+                if (f.length() > 1_000_000) continue
+                val bytes = f.readBytes()
+                if (bytes.count { it.toInt() == 0 } > 0) continue // ملف ثنائي
+                val text = String(bytes, Charsets.ISO_8859_1)
+                if (SECRET_PATTERNS.any { it.containsMatchIn(text) }) found.add(doc.relPath)
+            } catch (_: Exception) { }
+        }
+        return found
+    }
+
     // ------------------------------------------------------------ معاينة الملفات قبل الرفع
 
     private fun docKey(doc: Pending): String = doc.stagedFile.absolutePath + "\u0001" + doc.relPath
@@ -1551,6 +1843,83 @@ class MainActivity : AppCompatActivity() {
             haptic()
             dialog.dismiss()
             showBrowserSheet(repo)
+        }
+
+        // 3.0.0: نجمة/إزالة النجمة عن المستودع
+        view.findViewById<MaterialButton>(R.id.btnStarRepo).setOnClickListener { btnV ->
+            haptic()
+            val client = api ?: return@setOnClickListener
+            val btn = btnV as MaterialButton
+            btn.isEnabled = false
+            scope.launch {
+                try {
+                    val starred = withContext(Dispatchers.IO) { client.isStarred(fullName) }
+                    withContext(Dispatchers.IO) { client.setStar(fullName, !starred) }
+                    Toast.makeText(this@MainActivity,
+                        getString(if (starred) R.string.unstar_done else R.string.star_done),
+                        Toast.LENGTH_SHORT).show()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, e.message ?: "", Toast.LENGTH_LONG).show()
+                } finally {
+                    btn.isEnabled = true
+                }
+            }
+        }
+
+        // 3.0.0: إنشاء Fork
+        view.findViewById<MaterialButton>(R.id.btnForkRepo).setOnClickListener {
+            haptic()
+            val client = api ?: return@setOnClickListener
+            dialog.dismiss()
+            scope.launch {
+                try {
+                    val forked = withContext(Dispatchers.IO) { client.fork(fullName) }
+                    Toast.makeText(this@MainActivity,
+                        getString(R.string.fork_done, forked.optString("full_name")),
+                        Toast.LENGTH_LONG).show()
+                    loadRepos()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, e.message ?: "", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
+        // 3.0.0: إنشاء فرع جديد من الفرع الافتراضي
+        view.findViewById<MaterialButton>(R.id.btnCreateBranch).setOnClickListener {
+            haptic()
+            val client = api ?: return@setOnClickListener
+            val fromBranch = repo.optString("default_branch").ifEmpty { "main" }
+            val input = android.widget.EditText(this).apply {
+                hint = getString(R.string.branch_new_hint)
+                setSingleLine(true)
+                setPadding(paddingStart + 12, paddingTop + 8, paddingEnd + 12, paddingBottom + 8)
+            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.branch_new_title))
+                .setMessage(getString(R.string.branch_new_from, fromBranch))
+                .setView(input)
+                .setPositiveButton(getString(R.string.create)) { _, _ ->
+                    val name = input.text.toString().trim()
+                    if (name.isEmpty()) return@setPositiveButton
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { client.createBranch(fullName, name, fromBranch) }
+                            Toast.makeText(this@MainActivity,
+                                getString(R.string.branch_done, name),
+                                Toast.LENGTH_LONG).show()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Toast.makeText(this@MainActivity, e.message ?: "", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+                .setNegativeButton(R.string.close, null)
+                .show()
         }
 
         view.findViewById<MaterialButton>(R.id.btnDeleteRepo).setOnClickListener {
@@ -1953,6 +2322,7 @@ class MainActivity : AppCompatActivity() {
                 .putString("last_repo", repo.optString("full_name")).apply()
         } catch (_: Exception) { }
         updateLastRepoChip()
+        secretsOk = false
         pendingDocs.clear()
         pickErrors.clear()
         zipAsIs = false
@@ -2044,6 +2414,19 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // 3.0.0: قوالب رسائل الالتزام الجاهزة (Conventional Commits)
+        listOf(
+            R.id.tplFeat to "feat: ", R.id.tplFix to "fix: ",
+            R.id.tplDocs to "docs: ", R.id.tplChore to "chore: ",
+        ).forEach { (id, prefix) ->
+            view.findViewById<MaterialButton>(id)?.setOnClickListener {
+                haptic()
+                val cur = messageInput.text.toString()
+                if (!cur.startsWith(prefix)) messageInput.setText(prefix + cur)
+                messageInput.setSelection(messageInput.text?.length ?: 0)
+            }
+        }
+
         uploadBtn.setOnClickListener {
             val repoFull = repoInput.text.toString().trim()
             if (repoFull.isEmpty() || '/' !in repoFull) {
@@ -2061,6 +2444,22 @@ class MainActivity : AppCompatActivity() {
             val snapshot = pendingDocs.filter { docKey(it) !in excludedDocs }
             if (snapshot.isEmpty()) {
                 Toast.makeText(this, getString(R.string.all_excluded_toast), Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            // 3.0.0: فحص الأمان — كشف أسرار/مفاتيح محتملة قبل الرفع
+            val suspicious = scanSecrets(snapshot)
+            if (suspicious.isNotEmpty() && !secretsOk) {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(getString(R.string.secrets_title))
+                    .setMessage(getString(R.string.secrets_msg,
+                        suspicious.take(5).joinToString("\n")))
+                    .setPositiveButton(getString(R.string.secrets_continue)) { _, _ ->
+                        secretsOk = true
+                        uploadBtn.performClick()
+                    }
+                    .setNegativeButton(R.string.close, null)
+                    .show()
                 return@setOnClickListener
             }
 
@@ -2102,6 +2501,18 @@ class MainActivity : AppCompatActivity() {
                             this@MainActivity, repoFull, targetBranch,
                             result.uploaded.size, result.failed.size,
                         )
+                        // 3.0.0: مكافأة XP + احتفال جزيئات عند نجاح الرفع
+                        if (result.failed.isEmpty()) {
+                            val levelsGained = Gamification.awardUpload(this@MainActivity, result.uploaded.size)
+                            ConfettiView.celebrate(this@MainActivity)
+                            if (levelsGained > 0) {
+                                val st = Gamification.state(this@MainActivity)
+                                Toast.makeText(this@MainActivity,
+                                    getString(R.string.level_up, st.level, st.rank),
+                                    Toast.LENGTH_LONG).show()
+                                ConfettiView.celebrate(this@MainActivity, 140)
+                            }
+                        }
                         haptic(result.failed.isEmpty())
                         val summary = buildString {
                             append(getString(R.string.upload_done, result.uploaded.size, repoFull, targetBranch))

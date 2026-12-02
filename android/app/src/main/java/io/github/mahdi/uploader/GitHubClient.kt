@@ -295,11 +295,33 @@ class GitHubClient(private val token: String) {
         )
     }
 
-    fun createRef(fullName: String, branch: String, sha: String) {
-        json(
+    fun createRef(fullName: String, branch: String, sha: String): JSONObject {
+        return json(
             "POST", "/repos/$fullName/git/refs",
             JSONObject().put("ref", "refs/heads/$branch").put("sha", sha),
         )
+    }
+
+    // ------------------------------------------------------------ 3.0.0: نجمة / Fork / فرع جديد
+
+    fun isStarred(fullName: String): Boolean = try {
+        call("GET", api("/user/starred/$fullName")).first == 204
+    } catch (e: GitHubException) {
+        if (e.code == 404) false else throw e
+    }
+
+    fun setStar(fullName: String, star: Boolean) {
+        call(if (star) "PUT" else "DELETE", api("/user/starred/$fullName"))
+    }
+
+    fun fork(fullName: String): JSONObject =
+        json("POST", "/repos/$fullName/forks", JSONObject())
+
+    fun createBranch(fullName: String, newBranch: String, fromBranch: String): JSONObject {
+        val ref = getRef(fullName, fromBranch)
+        val sha = ref.optJSONObject("object")?.optString("sha")
+            ?.takeIf { it.isNotEmpty() } ?: ref.optString("object")
+        return createRef(fullName, newBranch, sha)
     }
 
     // ------------------------------------------------------------ إدارة المستودع (1.10)

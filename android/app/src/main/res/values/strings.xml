@@ -180,6 +180,31 @@
     <string name="last_repo_chip">🔁 متابعة الرفع في: %1$s</string>
     <string name="repo_uploads_badge">📤 %1$d</string>
     <string name="scroll_top_cd">العودة إلى الأعلى</string>
+
+    <!-- 3.0.0: الألعابية وإجراءات GitHub المتقدمة والذكاء -->
+    <string name="ach_title">🏆 إنجازاتي</string>
+    <string name="ach_level">المستوى %1$d — %2$s</string>
+    <string name="ach_streak">🔥 سلسلة %1$d يوم</string>
+    <string name="ach_none">لم تُحقق إنجازات بعد — ارفع ملفك الأول! 🚀</string>
+    <string name="ach_heatmap">🗓️ نشاطك خلال 14 أسبوعاً:</string>
+    <string name="level_up">🎉 وصلت للمستوى %1$d — %2$s!</string>
+    <string name="manager_star">⭐ نجمة / إزالة النجمة</string>
+    <string name="manager_fork">🍴 إنشاء Fork</string>
+    <string name="manager_branch">🌿 إنشاء فرع جديد</string>
+    <string name="star_done">تمت إضافة النجمة ⭐</string>
+    <string name="unstar_done">أُزيلت النجمة</string>
+    <string name="fork_done">تم إنشاء Fork: %1$s</string>
+    <string name="branch_new_title">🌿 فرع جديد</string>
+    <string name="branch_new_hint">اسم الفرع (مثال: develop)</string>
+    <string name="branch_new_from">سيُنشأ الفرع من: %1$s</string>
+    <string name="branch_done">تم إنشاء الفرع: %1$s ✅</string>
+    <string name="secrets_title">🔒 فحص الأمان — أسرار محتملة!</string>
+    <string name="secrets_msg">وُجدت أسرار/مفاتيح محتملة في:\n%1$s\nننصح بشدة بإزالتها قبل الرفع — الرفع على GitHub يجعلها مكشوفة! هل تريد المتابعة رغم ذلك؟</string>
+    <string name="secrets_continue">متابعة رغم الخطر</string>
+    <string name="palette_hint">🔍 ابحث عن أمر أو مستودع…</string>
+    <string name="palette_title">⚡ لوحة الأوامر</string>
+    <string name="accent_title">🎨 لون التمييز</string>
+    <string name="xp_bar_cd">شريط تقدم نقاط الخبرة</string>
     <string name="share_app">📤 مشاركة التطبيق مع أصدقائك</string>
     <string name="share_text">⭐ حمّل تطبيق MAHDI FILE GITHUB — ارفع أي ملفات أو مجلدات إلى حساب GitHub من هاتفك مباشرة:\n%1$s</string>
     <string name="update_auto_installing">جارٍ فتح مثبِّت النظام… اضغط «تثبيت» في النافذة المنبثقة</string>
