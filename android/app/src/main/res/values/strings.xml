@@ -180,6 +180,8 @@
     <string name="last_repo_chip">🔁 متابعة الرفع في: %1$s</string>
     <string name="repo_uploads_badge">📤 %1$d</string>
     <string name="scroll_top_cd">العودة إلى الأعلى</string>
+    <string name="grid_on">🔲 تم التبديل إلى عرض الشبكة</string>
+    <string name="grid_off">📃 تم التبديل إلى عرض القائمة</string>
 
     <!-- 3.0.0: الألعابية وإجراءات GitHub المتقدمة والذكاء -->
     <string name="ach_title">🏆 إنجازاتي</string>

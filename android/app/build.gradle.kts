@@ -11,8 +11,28 @@ android {
         applicationId = "io.github.mahdi.uploader"
         minSdk = 26
         targetSdk = 34
-        versionCode = 28
-        versionName = "3.0.0"
+        versionCode = 29
+        versionName = "3.1.0"
+
+        // 3.1.0: ضغط الحجم — حصر الموارد على العربية فقط (يقصّ ~70 لغة من المكتبات)
+        resourceConfigurations.addAll(listOf("ar"))
+    }
+
+    // 3.1.0: ضغط الحجم — لا بيانات تبعيات Google Play داخل APK
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    packaging {
+        resources.excludes.addAll(
+            listOf(
+                "META-INF/*.version",       // بيانات إصدارات المكتبات
+                "DebugProbesKt.bin",        // أدوات تصحيح coroutines
+                "kotlin-tooling-metadata.json",
+                "META-INF/com/android/build/gradle/*",
+            )
+        )
     }
 
     signingConfigs {

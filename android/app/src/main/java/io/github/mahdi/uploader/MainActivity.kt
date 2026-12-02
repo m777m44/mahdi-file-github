@@ -108,6 +108,11 @@ class MainActivity : AppCompatActivity() {
     private var chipPulse: android.animation.ValueAnimator? = null
     // 3.0.0: تأكيد فحص الأسرار لكل جلسة رفع
     private var secretsOk = false
+    // 3.1.0: حالة آخر تحميل مستودعات + وضع الشبكة
+    private var lastReposLoadFailed = false
+
+    private fun isGridMode(): Boolean =
+        getSharedPreferences("uploader_ui", MODE_PRIVATE).getBoolean("repo_grid", false)
     private val excludedDocs = mutableSetOf<String>()
     private val shareFiles = mutableListOf<Pending>()
 
@@ -471,6 +476,18 @@ class MainActivity : AppCompatActivity() {
             showCommandPalette()
             true
         }
+        // 3.1.0: ضغطة طويلة على زر الفرز تبدّل عرض شبكة/قائمة
+        findViewById<MaterialButton>(R.id.btnSortRepos)?.setOnLongClickListener {
+            haptic(true)
+            val toGrid = !isGridMode()
+            getSharedPreferences("uploader_ui", MODE_PRIVATE).edit()
+                .putBoolean("repo_grid", toGrid).apply()
+            setupAdapter()
+            Toast.makeText(this,
+                getString(if (toGrid) R.string.grid_on else R.string.grid_off),
+                Toast.LENGTH_SHORT).show()
+            true
+        }
         fabCreateRepo.setOnClickListener { showCreateRepoDialog() }
 
         swipeRepos.setColorSchemeColors(getColor(R.color.accent_bright))
@@ -479,6 +496,18 @@ class MainActivity : AppCompatActivity() {
             haptic()
             loadRepos()
         }
+        // 3.1.0: إعادة محاولة تلقائية عند عودة الاتصال بالإنترنت (Offline Queue خفيف)
+        try {
+            val cm = getSystemService(android.net.ConnectivityManager::class.java)
+            cm?.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) {
+                    runOnUiThread {
+                        if (api != null && lastReposLoadFailed && repos.isEmpty()) loadRepos()
+                    }
+                }
+            })
+        } catch (_: Exception) { }
+
         reposList.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
                 val lm = rv.layoutManager as? LinearLayoutManager ?: return
@@ -818,6 +847,20 @@ class MainActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------ فحص التحديث عند العودة
 
+    // 3.1.0: تقليل استهلاك الذاكرة عند ضغط النظام — إيقاف الحركات الدائمة
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+            chipPulse?.cancel()
+            chipPulse = null
+            btnLastRepo.alpha = 1f
+        }
+        if (level >= TRIM_MEMORY_UI_HIDDEN) {
+            skeletonPulse?.cancel()
+            skeletonPulse = null
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         // 1.17.0: تحديث تلقائي للمستودعات عند العودة للتطبيق إذا مرّت أكثر من 90 ثانية
@@ -870,6 +913,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadRepos() {
         val client = api ?: return
+        // 3.1.0: عرض النسخة المخبأة فوراً ثم تحديث من الشبكة (Cache-First)
+        if (repos.isEmpty()) loadReposCache()
         reposProgress.isVisible = true
         showSkeleton(repos.isEmpty())
         scope.launch {
@@ -877,11 +922,14 @@ class MainActivity : AppCompatActivity() {
                 val result = client.listRepos()
                 repos = (0 until result.length()).map { result.getJSONObject(it) }.toMutableList()
                 lastReposLoadAt = System.currentTimeMillis()
+                lastReposLoadFailed = false
                 sortRepos()
                 setupAdapter()
+                saveReposCache()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                lastReposLoadFailed = true
                 // 1.17.0: سبب الخطأ الحقيقي يظهر داخل الشاشة + زر إعادة المحاولة، بدل رسالة Toast فقط
                 val reason = client.friendlyError(e)
                 if (repos.isEmpty()) {
@@ -897,6 +945,39 @@ class MainActivity : AppCompatActivity() {
                 swipeRepos.isRefreshing = false
             }
         }
+    }
+
+    // 3.1.0: تخزين محلي خفيف للمستودعات (الحقول المعروضة فقط) — فتح فوري وتوفير ذاكرة وشبكة
+    private fun loadReposCache() {
+        try {
+            val key = "repos_cache_" + Store.login(this)
+            val raw = getSharedPreferences("uploader_ui", MODE_PRIVATE).getString(key, null) ?: return
+            val arr = org.json.JSONArray(raw)
+            if (arr.length() == 0) return
+            repos = (0 until arr.length()).map { arr.getJSONObject(it) }.toMutableList()
+            sortRepos()
+            setupAdapter()
+        } catch (_: Exception) { }
+    }
+
+    private fun saveReposCache() {
+        try {
+            val arr = org.json.JSONArray()
+            for (r in repos) arr.put(
+                org.json.JSONObject()
+                    .put("full_name", r.optString("full_name"))
+                    .put("private", r.optBoolean("private"))
+                    .put("description", r.optString("description"))
+                    .put("default_branch", r.optString("default_branch"))
+                    .put("updated_at", r.optString("updated_at"))
+                    .put("stargazers_count", r.optInt("stargazers_count"))
+                    .put("language", r.optString("language"))
+                    .put("size", r.optInt("size"))
+                    .put("html_url", r.optString("html_url")),
+            )
+            getSharedPreferences("uploader_ui", MODE_PRIVATE).edit()
+                .putString("repos_cache_" + Store.login(this), arr.toString()).apply()
+        } catch (_: Exception) { }
     }
 
     // 1.17.0: بطاقات تحميل (skeleton) بنبض ألفا لطيف أثناء جلب المستودعات
@@ -925,11 +1006,14 @@ class MainActivity : AppCompatActivity() {
                 haptic(true)
                 showManageSheet(repo)
             }, ActivityLog.uploadCounts(this@MainActivity))
-            reposList.layoutManager = LinearLayoutManager(this)
             reposList.adapter = adapter
         } else {
             adapter!!.replace(repos)
         }
+        // 3.1.0: مبدّل عرض شبكة 2×عمود / قائمة (محفوظ)
+        reposList.layoutManager = if (isGridMode())
+            androidx.recyclerview.widget.GridLayoutManager(this, 2)
+        else LinearLayoutManager(this)
         adapter!!.filter(repoSearch.text?.toString().orEmpty())
         updateSearchCount()
         updateLastRepoChip()
@@ -1201,6 +1285,11 @@ class MainActivity : AppCompatActivity() {
         val actions: List<Pair<String, () -> Unit>> = listOf(
             "🏆 الإنجازات والمستوى" to { showAchievements() },
             "🎨 لون التمييز" to { showAccentPicker() },
+            (if (isGridMode()) "📃 التبديل إلى عرض القائمة" else "🔲 التبديل إلى عرض الشبكة") to {
+                getSharedPreferences("uploader_ui", MODE_PRIVATE).edit()
+                    .putBoolean("repo_grid", !isGridMode()).apply()
+                setupAdapter()
+            },
             "🔄 تحديث المستودعات" to { loadRepos() },
             "➕ إنشاء مستودع جديد" to { showCreateRepoDialog() },
             "📤 مركز الرفع المباشر" to { openShareCenterSafely() },
