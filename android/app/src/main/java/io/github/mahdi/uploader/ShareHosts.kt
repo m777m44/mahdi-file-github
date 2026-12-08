@@ -37,6 +37,9 @@ object ShareHosts {
     }
 
     val ALL: List<Host> = listOf(
+        // 4.0.0: دمج محرّك Top4toP من مستودع m777m44/apk — خدمة عربية بحدود عالية + مصغّرة + رابط حذف
+        Host("top4top", "Top4toP عربي", "top4top.io", "دائم — مصغّرة + حذف", true, true, false, 200,
+            "مدموج من مستودع apk — عربية: صور/أرشيف/مستندات/APK حتى 200MB وفيديو/صوت حتى 100MB، ترجع مصغّرة ورابط حذف.", verified = true),
         Host("catbox", "Catbox", "catbox.moe", "دائم — رابط مباشر", true, true, false, 200,
             "بدون حد زمني — الأفضل للاحتفاظ بالملفات للأبد.", verified = true),
         Host("x0", "0x0.st", "0x0.st", "30 يوم+ — كبير", true, true, false, 512,
@@ -109,21 +112,22 @@ object ShareHosts {
         return when (kind) {
             FileKind.IMAGE -> when {
                 sizeMB <= 10 -> ALL.first { it.id == "catbox" }
-                sizeMB <= 200 -> ALL.first { it.id == "catbox" }
+                sizeMB <= 200 -> ALL.first { it.id == "top4top" }
                 else -> ALL.first { it.id == "gofile" }
             }
             FileKind.VIDEO -> when {
-                sizeMB <= 190 -> ALL.first { it.id == "catbox" }
+                sizeMB <= 95 -> ALL.first { it.id == "catbox" }
+                sizeMB <= 190 -> ALL.first { it.id == "top4top" }
                 else -> ALL.first { it.id == "gofile" }
             }
             FileKind.AUDIO -> ALL.first { it.id == "catbox" }
             FileKind.ARCHIVE -> when {
                 sizeMB > 190 -> ALL.first { it.id == "gofile" }
-                sizeMB <= 50 -> ALL.first { it.id == "x0" }
+                sizeMB <= 200 -> ALL.first { it.id == "top4top" }
                 else -> ALL.first { it.id == "catbox" }
             }
             FileKind.DOC -> when {
-                sizeMB <= 100 -> ALL.first { it.id == "pomf" }
+                sizeMB <= 200 -> ALL.first { it.id == "top4top" }
                 else -> ALL.first { it.id == "gofile" }
             }
             FileKind.OTHER -> when {
@@ -141,12 +145,12 @@ object ShareHosts {
         val chain = mutableListOf(primary)
         fun add(id: String) { ALL.find { it.id == id }?.let { if (it !in chain) chain.add(it) } }
         when (kind) {
-            FileKind.IMAGE -> { add("kappa"); add("pomf"); add("quax") }
-            FileKind.VIDEO -> { add("gofile"); add("quax"); add("pixeldrain") }
-            FileKind.AUDIO -> { add("x0"); add("kappa"); add("gofile") }
-            FileKind.ARCHIVE -> { add("gofile"); add("x0"); add("pixeldrain") }
-            FileKind.DOC -> { add("pomf"); add("x0"); add("gofile") }
-            FileKind.OTHER -> { add("x0"); add("pomf"); add("gofile") }
+            FileKind.IMAGE -> { add("kappa"); add("pomf"); add("top4top"); add("quax") }
+            FileKind.VIDEO -> { add("top4top"); add("gofile"); add("quax"); add("pixeldrain") }
+            FileKind.AUDIO -> { add("top4top"); add("x0"); add("kappa"); add("gofile") }
+            FileKind.ARCHIVE -> { add("top4top"); add("gofile"); add("x0"); add("pixeldrain") }
+            FileKind.DOC -> { add("top4top"); add("pomf"); add("x0"); add("gofile") }
+            FileKind.OTHER -> { add("top4top"); add("x0"); add("pomf"); add("gofile") }
         }
         if (sizeMB > 190) { add("gofile"); add("filebin"); add("pixeldrain") }
         return chain
@@ -155,8 +159,9 @@ object ShareHosts {
     private val http: OkHttpClient = GitHubClient.SHARED_HTTP
     private val ua = "Mozilla/5.0 (Linux; Android 14) GitHubUploader/1.10"
 
-    /** نتيجة رفع: الرابط النهائي + اسم المنصة */
-    class SharedResult(val url: String, val hostName: String, val life: String)
+    /** نتيجة رفع: الرابط النهائي + اسم المنصة + مصغّرة/رابط حذف اختيارية (Top4toP) */
+    class SharedResult(val url: String, val hostName: String, val life: String,
+                       val thumb: String = "", val deleteUrl: String = "")
 
     /**
      * يرفع الملف إلى المنصة المحددة ويعيد الرابط المباشر.
@@ -169,6 +174,12 @@ object ShareHosts {
         mime: String,
         onProgress: (Long, Long) -> Unit,
     ): SharedResult = when (host.id) {
+        // 4.0.0: محرّك Top4toP المدموج — جلسة sid + رفع + مصغّرة + رابط حذف + إعادة محاولة ذكية
+        "top4top" -> {
+            val r = top4topUpload(file, t4tName(fileName), mime, onProgress)
+            SharedResult(r.direct, host.name, host.life, r.thumb, r.deleteUrl)
+        }
+
         "catbox" -> SharedResult(
             text(parseMultipart(
                 "https://catbox.moe/user/api.php",
@@ -332,7 +343,148 @@ object ShareHosts {
         throw lastError ?: IOException("فشل الرفع على كل المنصات")
     }
 
-    // ------------------------------------------------------------ helpers
+    // ================================================================ helpers
+
+    // ======================= 4.0.0: محرّك Top4toP المدموج من مستودع m777m44/apk =======================
+    // جلسة (sid) + حد زمني 2200ms بين الطلبات + تحليل الروابط (مباشر/مصغّرة/حذف) + إعادة محاولة ذكية
+    // + تجاوز رفض «نفس الملف» بإلحاق بايتات تعليق للصور — نقل وُطُن من top4top.mjs
+
+    private const val T4T_HOME = "https://top4top.io/"
+    private const val T4T_UPLOAD = "https://top4top.io/index.php"
+    private const val T4T_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
+    private const val T4T_GAP_MS = 2200L
+    private const val T4T_SESSION_TTL = 900_000L
+
+    private var t4tSid: String? = null
+    private var t4tSidAt = 0L
+    private var t4tLastReq = 0L
+
+    class T4TResult(val direct: String, val thumb: String, val deleteUrl: String)
+
+    /** تنظيف اسم الملف مثل sanitizeName في top4top.mjs — يمنع رفض الاسم */
+    private fun t4tName(name: String): String {
+        var t = name.replace(Regex("[\\u0000-\\u001f\\u007f\\\\/:*?\"<>|]"), "_")
+            .replace(Regex("\\s+"), " ").trim().trimStart('.')
+        if (t.length > 110) t = t.takeLast(110)
+        if (t.isEmpty()) t = "file"
+        if (t.lastIndexOf('.') <= 0) t = "$t.bin"
+        return t
+    }
+
+    private fun t4tThrottle() {
+        val wait = t4tLastReq + T4T_GAP_MS - System.currentTimeMillis()
+        if (wait > 0) try { Thread.sleep(wait) } catch (_: Exception) { }
+        t4tLastReq = System.currentTimeMillis()
+    }
+
+    private fun t4tSession(): String {
+        val fresh = t4tSid != null && System.currentTimeMillis() - t4tSidAt < T4T_SESSION_TTL
+        if (fresh) return t4tSid!!
+        t4tThrottle()
+        val body = t4tGet(T4T_HOME)
+        val sid = Regex("""name=["']sid["']\s+value=["']([^"']*)["']""", RegexOption.IGNORE_CASE)
+            .find(body)?.groupValues?.get(1)
+            ?: Regex("""[?&]sid=([^&"']+)""").find(body)?.groupValues?.get(1)
+        if (sid.isNullOrEmpty()) throw IOException("تعذّر فتح جلسة مع Top4toP (لم يُعطِ sid)")
+        t4tSid = sid
+        t4tSidAt = System.currentTimeMillis()
+        return sid
+    }
+
+    private fun t4tGet(url: String): String {
+        val req = Request.Builder().url(url)
+            .header("User-Agent", T4T_UA)
+            .header("Accept-Language", "ar,en;q=0.8")
+            .build()
+        http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code} من top4top")
+            return resp.body?.string().orEmpty()
+        }
+    }
+
+    private fun t4tPost(sid: String, file: File, fileName: String, mime: String,
+                        onProgress: (Long, Long) -> Unit): String {
+        val builder = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("sid", sid)
+            .addFormDataPart("file_1_", fileName, CountingFileBody(file, mime, onProgress))
+            .addFormDataPart("submitr", "[ رفع الملفات ]")
+        val req = Request.Builder().url(T4T_UPLOAD)
+            .header("User-Agent", T4T_UA)
+            .header("Referer", T4T_HOME)
+            .header("Origin", "https://top4top.io")
+            .header("Accept-Language", "ar,en;q=0.8")
+            .post(builder.build()).build()
+        http.newCall(req).execute().use { resp ->
+            val body = resp.body?.string().orEmpty()
+            if (resp.code >= 500) throw IOException("خادم top4top مشغول (HTTP ${resp.code})")
+            return body
+        }
+    }
+
+    private fun t4tParse(body: String): T4TResult? {
+        val direct = Regex("https://[a-z0-9]+\\.top4top\\.io/p_[A-Za-z0-9_.\\-]+").find(body)?.value
+            ?: return null
+        val thumb = Regex("https://[a-z0-9]+\\.top4top\\.io/s_[A-Za-z0-9_.\\-]+").find(body)?.value.orEmpty()
+        val del = Regex("https://top4top\\.io/del[A-Za-z0-9_.\\-]+\\.html").find(body)?.value.orEmpty()
+        return T4TResult(direct, thumb, del)
+    }
+
+    private fun t4tError(body: String): String = when {
+        Regex("غير مسموح").containsMatchIn(body) -> "الامتداد غير مسموح في Top4toP"
+        Regex("نفس الملف|رفعت هذا الملف").containsMatchIn(body) -> "الموقع يرفض رفع نفس الملف مرتين متتاليتين"
+        Regex("انتظر\\s*\\d+\\s*ثانية|إعادة رفع").containsMatchIn(body) -> "انتظر قليلاً — تجاوزتَ الحد الزمني بين الطلبات"
+        Regex("حجم الملف|أكبر من الحجم|اكبر من الحجم").containsMatchIn(body) -> "حجم الملف أكبر من المسموح في Top4toP"
+        Regex("قم بِإختيار ملف|ملف واحد").containsMatchIn(body) -> "لم يصل الملف إلى الموقع — حاول مجدداً"
+        Regex("تسجيل عضوية|سُسجل دخول").containsMatchIn(body) -> "هذه العملية تحتاج عضوية في الموقع"
+        else -> "رد غير متوقع من Top4toP"
+    }
+
+    private fun top4topUpload(
+        file: File, fileName: String, mime: String,
+        onProgress: (Long, Long) -> Unit,
+    ): T4TResult {
+        var lastErr: IOException? = null
+        var padded = false
+        for (attempt in 1..3) {
+            try {
+                t4tThrottle()
+                val sid = t4tSession()
+                val body = t4tPost(sid, file, fileName, mime, onProgress)
+                val parsed = t4tParse(body)
+                if (parsed != null) return parsed
+                val msg = t4tError(body)
+                // رفض «نفس الملف» → إلحاق بايتات تعليق للصور (نمط top4top.mjs الرسمي) وإعادة المحاولة
+                if (Regex("نفس الملف").matches(msg) || msg.contains("نفس الملف")) {
+                    if (!padded && kindOf(fileName, mime) == FileKind.IMAGE) {
+                        val pad = File(file.parentFile, file.name + ".t4tpad")
+                        try {
+                            file.copyTo(pad, overwrite = true)
+                            pad.appendText("\n#top4top-${System.currentTimeMillis()}\n")
+                            padded = true
+                            t4tThrottle()
+                            val sid2 = t4tSession()
+                            val body2 = t4tPost(sid2, pad, fileName, mime, onProgress)
+                            val p2 = t4tParse(body2)
+                            if (p2 != null) return p2
+                        } finally { pad.delete() }
+                    }
+                    throw IOException(msg)
+                }
+                if (msg.contains("انتظر") || msg.contains("لم يصل")) {
+                    lastErr = IOException(msg)
+                } else {
+                    throw IOException(msg)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                lastErr = e
+                t4tSid = null
+            }
+            if (attempt < 3) try { Thread.sleep(1200L * attempt) } catch (_: Exception) { }
+        }
+        throw lastErr ?: IOException("فشل رفع Top4toP")
+    }
 
     private fun shortBody(body: String): String = body.take(120).trim().ifEmpty { "رد غير مفهوم من الخادم" }
 

@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.mahdi.uploader"
         minSdk = 26
         targetSdk = 34
-        versionCode = 29
-        versionName = "3.1.0"
+        versionCode = 30
+        versionName = "4.0.0"
 
         // 3.1.0: ضغط الحجم — حصر الموارد على العربية فقط (يقصّ ~70 لغة من المكتبات)
         resourceConfigurations.addAll(listOf("ar"))

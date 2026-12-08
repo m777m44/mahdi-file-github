@@ -66,5 +66,53 @@
                 app:icon="@drawable/ic_share"
                 app:iconGravity="textStart" />
         </LinearLayout>
+
+        <!-- 4.0.0: مصغّرة Top4toP — اختيارية (تظهر فقط للمنصات التي ترجعها) -->
+        <TextView
+            android:id="@+id/resultThumb"
+            xmlns:tools="http://schemas.android.com/tools"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textSize="12.5sp"
+            android:textColor="@color/chip_text"
+            android:maxLines="2"
+            android:ellipsize="middle"
+            android:textIsSelectable="true"
+            android:textAlignment="viewStart"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
+        <!-- 4.0.0: زر نسخ المصغّرة + فتح رابط الحذف — اختياري -->
+        <LinearLayout
+            android:id="@+id/extraLinksRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCopyThumb"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:text="@string/sc_copy_thumb"
+                android:textSize="12.5sp"
+                app:icon="@drawable/ic_link"
+                app:iconGravity="textStart" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOpenDelete"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:text="@string/sc_delete_link"
+                android:textSize="12.5sp"
+                app:icon="@drawable/ic_delete"
+                app:iconGravity="textStart" />
+        </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

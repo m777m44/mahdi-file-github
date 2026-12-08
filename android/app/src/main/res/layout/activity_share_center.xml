@@ -179,11 +179,24 @@
                 android:id="@+id/btnCamera"
                 android:layout_width="0dp"
                 android:layout_height="54dp"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:text="@string/sc_camera"
                 android:textSize="13sp"
                 android:textStyle="bold"
                 app:backgroundTint="@color/brand_accent"
+                app:cornerRadius="15dp" />
+
+            <!-- 4.0.0: سحب ملف من رابط — أي نوع يُنزّل ثم يُرفع -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPickUrl"
+                android:layout_width="0dp"
+                android:layout_height="54dp"
+                android:layout_weight="1"
+                android:text="@string/sc_btn_url"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/brand_primary_dark"
                 app:cornerRadius="15dp" />
         </LinearLayout>
 

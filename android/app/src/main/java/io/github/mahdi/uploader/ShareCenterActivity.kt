@@ -127,6 +127,12 @@ class ShareCenterActivity : AppCompatActivity() {
             }
         }
 
+        // 4.0.0: سحب ملف من رابط — نُنزّله محلياً ثم يُضاف لقائمة الرفع (أي نوع)
+        findViewById<MaterialButton>(R.id.btnPickUrl).setOnClickListener {
+            hapticCompat(this)
+            showUrlPullDialog()
+        }
+
         startBtn.setOnClickListener { startUpload() }
         setupFilters()
         findViewById<MaterialButton>(R.id.btnClearHistory).setOnClickListener {
@@ -141,7 +147,7 @@ class ShareCenterActivity : AppCompatActivity() {
             listOf<View>(
                 findViewById(R.id.btnSwitchGithub), findViewById(R.id.btnCloseCenter),
                 findViewById(R.id.btnPickAny), findViewById(R.id.btnPickImages),
-                findViewById(R.id.btnCamera), startBtn,
+                findViewById(R.id.btnCamera), findViewById(R.id.btnPickUrl), startBtn,
                 findViewById(R.id.btnClearHistory),
                 findViewById(R.id.btnFilterAll), findViewById(R.id.btnFilterPermanent),
                 findViewById(R.id.btnFilterTemp), findViewById(R.id.btnFilterFast),
@@ -286,6 +292,62 @@ class ShareCenterActivity : AppCompatActivity() {
         }
     }
 
+    /** 4.0.0: حوار «من رابط» — تنزيل الملف من أي رابط ثم إضافته للرفع */
+    private fun showUrlPullDialog() {
+        val input = android.widget.EditText(this)
+        input.hint = getString(R.string.sc_url_hint)
+        input.setSingleLine(true)
+        input.setTextColor(0xFFEAF1FC.toInt())
+        input.setHintTextColor(0xFF8C9BBD.toInt())
+        val pad = (resources.displayMetrics.density * 20).toInt()
+        val wrap = android.widget.FrameLayout(this)
+        wrap.setPadding(pad, pad / 2, pad, 0)
+        wrap.addView(input)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.sc_url_title))
+            .setView(wrap)
+            .setPositiveButton(getString(R.string.sc_url_ok)) { _, _ ->
+                val url = input.text.toString().trim()
+                if (url.startsWith("http://") || url.startsWith("https://")) pullFromUrl(url)
+                else Toast.makeText(this, getString(R.string.sc_url_failed), Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun pullFromUrl(url: String) {
+        Toast.makeText(this, getString(R.string.sc_url_downloading), Toast.LENGTH_SHORT).show()
+        Thread {
+            var added: Item? = null
+            try {
+                val name = url.substringBefore('#').substringBefore('?').substringAfterLast('/')
+                    .takeIf { it.isNotEmpty() } ?: "pulled_${System.currentTimeMillis()}.bin"
+                val dir = File(cacheDir, "center_stage").apply { mkdirs() }
+                val f = File(dir, "${System.currentTimeMillis()}_$name")
+                val req = okhttp3.Request.Builder().url(url)
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14)").build()
+                GitHubClient.SHARED_HTTP.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) throw java.io.IOException("HTTP ${resp.code}")
+                    resp.body?.byteStream()?.use { input ->
+                        f.outputStream().use { output -> input.copyTo(output) }
+                    } ?: throw java.io.IOException("جسم فارغ")
+                }
+                if (f.length() > 0) {
+                    added = Item(f, name, "application/octet-stream")
+                }
+            } catch (_: Exception) { }
+            runOnUiThread {
+                if (added != null) {
+                    files.add(added!!)
+                    refreshQueue()
+                    Toast.makeText(this, getString(R.string.sc_url_added), Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, getString(R.string.sc_url_failed), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.start()
+    }
+
     private fun startUpload() {
         if (files.isEmpty()) {
             Toast.makeText(this, getString(R.string.sc_pick_first), Toast.LENGTH_SHORT).show()
@@ -359,6 +421,12 @@ class ShareCenterActivity : AppCompatActivity() {
                 uploadJobActive = false
                 hapticCompat(this, true)
                 refreshQueue()
+                // 4.0.0: احتفال كونفيتي عند نجاح كل الملفات 🎉
+                if (ok > 0 && ok == total) {
+                    try {
+                        ConfettiView.celebrate(this, 42)
+                    } catch (_: Throwable) { }
+                }
             }
         }.start()
     }
@@ -378,6 +446,33 @@ class ShareCenterActivity : AppCompatActivity() {
             send.type = "text/plain"
             send.putExtra(Intent.EXTRA_TEXT, "$name\n${result.url}")
             startActivity(Intent.createChooser(send, getString(R.string.share_btn_send)))
+        }
+        // 4.0.0: مصغّرة + رابط حذف (من مصادر تدعمها مثل Top4toP)
+        val thumbView = card.findViewById<TextView>(R.id.resultThumb)
+        val extraRow = card.findViewById<View>(R.id.extraLinksRow)
+        if (result.thumb.isNotEmpty() || result.deleteUrl.isNotEmpty()) {
+            extraRow.isVisible = true
+            if (result.thumb.isNotEmpty()) {
+                thumbView.isVisible = true
+                thumbView.text = "🖼️ ${result.thumb}"
+                card.findViewById<MaterialButton>(R.id.btnCopyThumb).setOnClickListener {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("thumb", result.thumb))
+                    Toast.makeText(this, getString(R.string.sc_thumb_copied), Toast.LENGTH_SHORT).show()
+                    hapticCompat(this)
+                }
+            } else thumbView.isVisible = false
+            card.findViewById<MaterialButton>(R.id.btnOpenDelete).isVisible =
+                result.deleteUrl.isNotEmpty()
+            card.findViewById<MaterialButton>(R.id.btnOpenDelete).setOnClickListener {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.deleteUrl)))
+                } catch (_: Exception) { }
+                hapticCompat(this)
+            }
+        } else {
+            extraRow.isVisible = false
+            thumbView.isVisible = false
         }
         // ✨ دخول ناعم لبطاقة النتيجة من الأعلى
         card.alpha = 0f

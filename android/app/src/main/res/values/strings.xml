@@ -44,7 +44,7 @@
             <string name="sc_switch_github">🔼 التبديل إلى رفع GitHub 📂</string>
     <string name="sc_close">إغلاق</string>
     <string name="sc_title">⚡ مركز الرفع المباشر</string>
-    <string name="sc_subtitle">روابط مباشرة في ثوانٍ — 14 منصة مجهولة جاهزة للعمل</string>
+    <string name="sc_subtitle">روابط مباشرة في ثوانٍ — 15 منصة مجهولة جاهزة للعمل</string>
     <string name="sc_auto_title">🤖 الاختيار الذكي التلقائي</string>
     <string name="sc_auto_desc">يتعرف على نوع الملف (صورة/فيديو/صوت/أرشيف) ويختار المنصة الأنسب + بدائل تلقائية عند الفشل</string>
     <string name="sc_pick_files">📁 ملفات</string>
@@ -64,7 +64,7 @@
     <string name="sc_staging">⏳ تجهيز %1$d ملف…</string>
     <string name="sc_camera_failed">تعذر فتح الكاميرا — جرّب زر الصور</string>
     <string name="sc_busy">انتظر انتهاء الرفع الحالي</string>
-    <string name="sc_platforms_title">🌍 المنصات المتاحة (14)</string>
+    <string name="sc_platforms_title">🌍 المنصات المتاحة (15)</string>
     <string name="sc_filter_all">🌐 الكل</string>
     <string name="sc_filter_permanent">♾️ دائم</string>
     <string name="sc_filter_temp">⏳ مؤقت</string>
@@ -73,6 +73,17 @@
     <string name="sc_history_cleared">تم مسح سجل الروابط ✅</string>
     <string name="sc_open_failed">⚠️ تعذر فتح مركز الرفع المباشر — جرب مرة أخرى</string>
     <string name="sc_platforms_hint">اضغط على أي منصة لاختيارها يدوياً — أو فعّل الاختيار الذكي</string>
+    <!-- 4.0.0: دمج Top4toP + سحب من رابط + بطاقات نتائج أغنى -->
+    <string name="sc_btn_url">🔗 من رابط</string>
+    <string name="sc_url_title">📥 سحب ملف من رابط</string>
+    <string name="sc_url_hint">https://example.com/file.zip</string>
+    <string name="sc_url_ok">تنزيل</string>
+    <string name="sc_url_downloading">⏳ جارٍ تنزيل الملف من الرابط…</string>
+    <string name="sc_url_added">✅ أُضيف الملف من الرابط إلى قائمة الرفع</string>
+    <string name="sc_url_failed">⚠️ رابط غير صالح أو تعذّر تنزيله — يجب أن يبدأ بـ http</string>
+    <string name="sc_copy_thumb">🖼️ نسخ المصغّرة</string>
+    <string name="sc_delete_link">🗑️ رابط الحذف</string>
+    <string name="sc_thumb_copied">✅ نُسخت رابطة المصغّرة</string>
 <string name="mode_github">🚀 رفع إلى GitHub</string>
     <string name="mode_direct">⚡ رابط مباشر</string>
     <string name="share_center_title">⚡ مركز الرفع</string>
