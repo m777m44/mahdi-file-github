@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.mahdi.uploader"
         minSdk = 26
         targetSdk = 34
-        versionCode = 30
-        versionName = "4.0.0"
+        versionCode = 31
+        versionName = "5.0.0"
 
         // 3.1.0: ضغط الحجم — حصر الموارد على العربية فقط (يقصّ ~70 لغة من المكتبات)
         resourceConfigurations.addAll(listOf("ar"))
@@ -83,4 +83,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+    // 5.0.0: القفل البيومتري (بصمة/وجه)
+    implementation("androidx.biometric:biometric:1.1.0")
+    // 5.0.0: اختبارات وحدة JVM
+    testImplementation("junit:junit:4.13.2")
 }

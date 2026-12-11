@@ -289,4 +289,14 @@
     <string name="share_copied">تم نسخ الرابط ✅</string>
     <string name="share_all_done">اكتمل الرفع — %1$d ناجح من %2$d</string>
     <string name="share_pick_first">اختر ملفاً واحداً على الأقل</string>
+
+    <!-- 5.0.0 — القفل البيومتري وعدّاد الإطارات -->
+    <string name="lock_title">🔒 التطبيق مقفول</string>
+    <string name="lock_subtitle">استخدم بصمتك أو وجهك للدخول إلى GitHubUploader</string>
+    <string name="lock_cancel">إغلاق</string>
+    <string name="lock_on">🔒 تم تفعيل قفل التطبيق — بصمة/وجه</string>
+    <string name="lock_off">🔓 تم تعطيل قفل التطبيق</string>
+    <string name="lock_unavailable">🚫 لا توجد بصمة أو قفل شاشة مفعّل على هذا الجهاز</string>
+    <string name="lock_denied">🔒 التطبيق مقفول — لم يتم التحقق من الهوية</string>
+    <string name="fps_failed">تعذّر إظهار عدّاد الإطارات</string>
 </resources>

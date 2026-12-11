@@ -361,8 +361,8 @@ object ShareHosts {
 
     class T4TResult(val direct: String, val thumb: String, val deleteUrl: String)
 
-    /** تنظيف اسم الملف مثل sanitizeName في top4top.mjs — يمنع رفض الاسم */
-    private fun t4tName(name: String): String {
+    /** تنظيف اسم الملف مثل sanitizeName في top4top.mjs — يمنع رفض الاسم (internal للاختبارات) */
+    internal fun t4tName(name: String): String {
         var t = name.replace(Regex("[\\u0000-\\u001f\\u007f\\\\/:*?\"<>|]"), "_")
             .replace(Regex("\\s+"), " ").trim().trimStart('.')
         if (t.length > 110) t = t.takeLast(110)

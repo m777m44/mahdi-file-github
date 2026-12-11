@@ -863,6 +863,16 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // 5.0.0: بوابة القفل البيومتري — قبل أي شيء فيه بيانات المستخدم
+        if (AppLock.needsGate(this)) {
+            AppLock.prompt(this) { ok ->
+                if (!ok) {
+                    Toast.makeText(this, getString(R.string.lock_denied), Toast.LENGTH_LONG).show()
+                    finishAffinity()
+                }
+            }
+            return
+        }
         // 1.17.0: تحديث تلقائي للمستودعات عند العودة للتطبيق إذا مرّت أكثر من 90 ثانية
         if (api != null && lastReposLoadAt != 0L &&
             System.currentTimeMillis() - lastReposLoadAt > 90_000L) loadRepos()
@@ -1285,6 +1295,23 @@ class MainActivity : AppCompatActivity() {
         val actions: List<Pair<String, () -> Unit>> = listOf(
             "🏆 الإنجازات والمستوى" to { showAchievements() },
             "🎨 لون التمييز" to { showAccentPicker() },
+            // 5.0.0: قفل التطبيق البيومتري
+            (if (AppLock.isPrefOn(this)) "🔓 تعطيل قفل التطبيق (بصمة/وجه)" else "🔒 تفعيل قفل التطبيق (بصمة/وجه)") to {
+                if (!AppLock.available(this)) {
+                    Toast.makeText(this, getString(R.string.lock_unavailable), Toast.LENGTH_LONG).show()
+                } else {
+                    AppLock.setPref(this, !AppLock.isPrefOn(this))
+                    Toast.makeText(this, getString(
+                        if (AppLock.isPrefOn(this)) R.string.lock_on else R.string.lock_off),
+                        Toast.LENGTH_SHORT).show()
+                }
+            },
+            // 5.0.0: عدّاد الإطارات المخفي
+            (if (FpsMeter.isActive()) "⚡ إخفاء عدّاد الإطارات" else "⚡ عدّاد الإطارات (مخفي)") to {
+                if (!FpsMeter.toggle(this)) {
+                    Toast.makeText(this, getString(R.string.fps_failed), Toast.LENGTH_SHORT).show()
+                }
+            },
             (if (isGridMode()) "📃 التبديل إلى عرض القائمة" else "🔲 التبديل إلى عرض الشبكة") to {
                 getSharedPreferences("uploader_ui", MODE_PRIVATE).edit()
                     .putBoolean("repo_grid", !isGridMode()).apply()
@@ -1469,6 +1496,8 @@ class MainActivity : AppCompatActivity() {
     private val ACCENT_COLORS = intArrayOf(
         0xFF17B890.toInt(), 0xFF1B6EF3.toInt(), 0xFF8B5CF6.toInt(),
         0xFFFF6B9D.toInt(), 0xFFFFD166.toInt(), 0xFF00E5FF.toInt(),
+        // 5.0.0: 4 ألوان تمييز إضافية (10 مجموعات)
+        0xFFFF7A45.toInt(), 0xFF4ADE80.toInt(), 0xFFF43F5E.toInt(), 0xFFA3E635.toInt(),
     )
 
     private fun accentIndex(): Int =

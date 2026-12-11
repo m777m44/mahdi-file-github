@@ -67,6 +67,19 @@ class ShareCenterActivity : AppCompatActivity() {
     }
     private var cameraOut: File? = null
 
+    // 5.0.0: بوابة القفل البيومتري — نفس منطق MainActivity
+    override fun onResume() {
+        super.onResume()
+        if (AppLock.needsGate(this)) {
+            AppLock.prompt(this) { ok ->
+                if (!ok) {
+                    Toast.makeText(this, getString(R.string.lock_denied), Toast.LENGTH_LONG).show()
+                    finishAffinity()
+                }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 🛡️ غلاف دفاعي: أي فشل في تهيئة الواجهة لا يُنهار التطبيق — يُغلق بهدوء مع رسالة
