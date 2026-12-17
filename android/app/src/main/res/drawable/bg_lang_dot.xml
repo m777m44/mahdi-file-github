@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1.18.0: نقطة لغة المستودع الملونة -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="#1B6EF3" />
+    <size
+        android:width="9dp"
+        android:height="9dp" />
+</shape>
