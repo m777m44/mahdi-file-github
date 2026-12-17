@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 5.0.0: حماية الشبكة — منع أي اتصال HTTP غير مشفّر؛ كل الاتصالات HTTPS فقط -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>
